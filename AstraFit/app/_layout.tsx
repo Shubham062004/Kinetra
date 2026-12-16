@@ -7,11 +7,11 @@ import React, { useEffect } from 'react';
 import 'react-native-reanimated';
 import '../global.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { storage } from '../src/utils/storage';
 import { useAuthStore } from '../src/store/authStore';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { View, Platform } from 'react-native';
+import { View } from 'react-native';
+import { entryFonts } from '../constants/entryTheme';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -38,35 +38,37 @@ function useProtectedRoute(user: any, isLoading: boolean) {
       // If authenticated and on auth pages, redirect to tabs
       router.replace('/(tabs)');
     }
-  }, [user, segments, navigationState?.key, isLoading]);
+  }, [user, segments, navigationState?.key, isLoading, router]);
 }
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
-  const loaded = true; // Temporary bypass for missing fonts
+  const [loaded, fontError] = useFonts(entryFonts);
+  const [route] = useSegments();
+  const entry = !route || route === 'login' || route === 'onboarding1';
 
   const { isAuthenticated, isLoading, loadStoredAuth } = useAuthStore();
   
   useEffect(() => {
     loadStoredAuth();
-  }, []);
+  }, [loadStoredAuth]);
 
   useProtectedRoute(isAuthenticated, isLoading);
 
   useEffect(() => {
-    if (loaded && !isLoading) {
+    if ((loaded || fontError) && !isLoading) {
       SplashScreen.hideAsync();
     }
-  }, [loaded, isLoading]);
+  }, [loaded, fontError, isLoading]);
 
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-          <View className="flex-1 pt-10 bg-gray-50 dark:bg-slate-900">
+          <View className={entry ? 'flex-1' : 'flex-1 pt-10 bg-gray-50 dark:bg-slate-900'}>
             <StackScreen />
           </View>
-          <StatusBar style="auto" />
+          <StatusBar style={entry ? 'light' : 'auto'} />
         </ThemeProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

@@ -1,34 +1,22 @@
-import React, { useRef, useEffect, useState } from 'react';
-import {
-    View,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    StyleSheet,
-    Animated,
-    StatusBar,
-    SafeAreaView,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    Dimensions,
-    Image,
-    ImageBackground,
-    Alert,
-} from 'react-native';
-import { useRouter } from 'expo-router';
-import { MaterialIcons } from '@expo/vector-icons';
-import { useForm, Controller } from 'react-hook-form';
+import { Feather } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
-import { useAuth } from '../src/hooks/useAuth';
-import * as WebBrowser from 'expo-web-browser';
-import * as Google from 'expo-auth-session/providers/google';
 import * as AuthSession from 'expo-auth-session';
+import * as Google from 'expo-auth-session/providers/google';
+import { useRouter } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import React, { useEffect, useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEntryLayout } from '../components/entry/useEntryLayout';
+import * as z from 'zod';
+import { Action } from '../components/entry/Action';
+import { EntryFrame } from '../components/entry/EntryFrame';
+import { color, font } from '../constants/entryTheme';
+import { useAuth } from '../src/hooks/useAuth';
 
 WebBrowser.maybeCompleteAuthSession();
 
-const { width, height } = Dimensions.get('window');
+const googleClient = '688334401903-ec00cbeekct22ltjgvn7bnv6tjvs9p35.apps.googleusercontent.com';
 
 const loginSchema = z.object({
   email: z.string().min(5, 'Please enter a valid email or phone'),
@@ -37,241 +25,179 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-const GoogleIcon: React.FC = () => (
-    <View style={iconStyles.container}>
-        <Text style={iconStyles.text}>G</Text>
-    </View>
-);
-
-const iconStyles = StyleSheet.create({
-    container: { width: 24, height: 24, backgroundColor: '#fff', borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-    text: { fontWeight: 'bold', color: '#EA4335', fontSize: 16 }
-});
+function failureMessage(error: unknown, fallback: string) {
+  const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+  return typeof message === 'string' && message ? message : fallback;
+}
 
 export default function LoginScreen() {
-    const router = useRouter();
-    const { login, isLoggingIn, googleLogin, isGoogleLoggingIn } = useAuth();
-    const [showPassword, setShowPassword] = useState(false);
+  const router = useRouter();
+  const { wide } = useEntryLayout();
+  const { login, isLoggingIn, googleLogin, isGoogleLoggingIn } = useAuth();
+  const [showPassword, setShowPassword] = useState(false);
+  const [openingGoogle, setOpeningGoogle] = useState(false);
+  const [failure, setFailure] = useState<{ source: 'google' | 'login'; message: string }>();
+  const [focused, setFocused] = useState<string>();
+  const [hovered, setHovered] = useState<string>();
+  const passwordRef = useRef<TextInput | null>(null);
+  const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
+    webClientId: googleClient,
+    iosClientId: googleClient,
+    androidClientId: googleClient,
+    redirectUri: AuthSession.makeRedirectUri(),
+  });
 
-    const redirectUri = AuthSession.makeRedirectUri();
+  const { control, handleSubmit, formState: { isSubmitting } } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: '', password: '' },
+  });
 
-    const [request, response, promptAsync] = Google.useAuthRequest({
-        webClientId: "688334401903-ec00cbeekct22ltjgvn7bnv6tjvs9p35.apps.googleusercontent.com",
-        iosClientId: "688334401903-ec00cbeekct22ltjgvn7bnv6tjvs9p35.apps.googleusercontent.com",
-        androidClientId: "688334401903-ec00cbeekct22ltjgvn7bnv6tjvs9p35.apps.googleusercontent.com",
-        redirectUri
-    });
+  const googleBusy = openingGoogle || isGoogleLoggingIn;
+  const busy = isSubmitting || isLoggingIn || googleBusy;
+  const submit = handleSubmit(async data => {
+    if (busy) return;
+    setFailure(undefined);
+    try {
+      await login(data);
+    } catch (error) {
+      setFailure({ source: 'login', message: failureMessage(error, 'Login failed. Check your details and try again.') });
+    }
+  });
 
-    useEffect(() => {
-        console.log("GOOGLE_REDIRECT_URI_TO_WHITELIST:", redirectUri);
-    }, [redirectUri]);
+  const startGoogle = async () => {
+    setFailure(undefined);
+    setOpeningGoogle(true);
+    try {
+      await promptAsync();
+    } catch {
+      setFailure({ source: 'google', message: 'Could not open Google sign-in. Please try again.' });
+    } finally {
+      setOpeningGoogle(false);
+    }
+  };
 
-    useEffect(() => {
-        if (response?.type === 'success') {
-            const { id_token } = response.params;
-            if (id_token) {
-                googleLogin(id_token).catch((err: any) => {
-                    Alert.alert("Google Login Failed", err?.response?.data?.message || "Something went wrong");
-                });
-            }
-        }
-    }, [response]);
+  useEffect(() => {
+    if (response?.type === 'success' && response.params.id_token) {
+      googleLogin(response.params.id_token).catch(error => {
+        setFailure({ source: 'google', message: failureMessage(error, 'Google login failed. Please try again.') });
+      });
+    } else if (response?.type === 'error' || response?.type === 'success') {
+      setFailure({ source: 'google', message: 'Could not complete Google sign-in. Please try again.' });
+    }
+  }, [response, googleLogin]);
 
-    const {
-        control,
-        handleSubmit,
-        formState: { errors },
-    } = useForm<LoginFormValues>({
-        resolver: zodResolver(loginSchema),
-        defaultValues: { email: '', password: '' }
-    });
-
-    const fadeAnim = useRef(new Animated.Value(0)).current;
-    const slideAnim = useRef(new Animated.Value(50)).current;
-
-    useEffect(() => {
-        Animated.parallel([
-            Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
-            Animated.timing(slideAnim, { toValue: 0, duration: 600, useNativeDriver: true }),
-        ]).start();
-    }, []);
-
-    const onSubmit = async (data: LoginFormValues) => {
-        try {
-            await login(data);
-        } catch (error: any) {
-            Alert.alert("Login Failed", error?.response?.data?.message || "Invalid credentials");
-        }
-    };
-
-    return (
-        <SafeAreaView style={styles.safe}>
-            <StatusBar barStyle="light-content" backgroundColor="#111621" />
-            <View style={styles.topGlow} />
-
-            <KeyboardAvoidingView
-                style={styles.flex}
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
-            >
-                <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                    <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }], flex: 1, width: '100%' }}>
-
-                        <View style={styles.headerContainer}>
-                            <View style={styles.logoBox}>
-                                <Image 
-                                    source={require('../assets/images/icon.png')} 
-                                    style={{ width: 60, height: 60 }} 
-                                    resizeMode="contain"
-                                />
-                            </View>
-                            <Text style={styles.mainTitle}>AstraFit</Text>
-                            <Text style={styles.subTitle}>Your personal AI trainer</Text>
-                        </View>
-
-                        <View style={styles.heroImageContainer}>
-                            <ImageBackground
-                                source={{ uri: "https://lh3.googleusercontent.com/aida-public/AB6AXuBQqOg5InAITjNfP9qAzOA4s6D0BpcTfr-IuDfb1GYA2Djgzy5EQoTPh0VZojNnuLAD26Jrz00f55ASNizWceDWMv-j5Kx37E2BrT7b-T8M8dPORldaji7SNBiDVYJdArKcUtI_mQemD-Cv_jrpkqOSgaZY3VJKc7XlTBbqTgPt9JY_Bnjw-yoDkc7_i1YdFbUDA7rGKkTxTtQc_FvVcFsFm5b9ZYFE4WfuGi6h6dLPxBirkZdB0iVh-kHKXLfzBX8BCzhJ6KsaxHE" }}
-                                style={styles.heroImage}
-                                imageStyle={{ borderRadius: 12 }}
-                            >
-                                <View style={styles.heroOverlay} />
-                                <View style={styles.aiTag}>
-                                    <MaterialIcons name="bolt" size={16} color="#2463eb" />
-                                    <Text style={styles.aiTagText}>AI Tracking Active</Text>
-                                </View>
-                            </ImageBackground>
-                        </View>
-
-                        <View style={styles.formContainer}>
-                            <Text style={styles.formTitle}>Welcome Back</Text>
-
-                            <View style={styles.inputGroup}>
-                                <Text style={styles.label}>Email or Phone</Text>
-                                <View style={[styles.inputWrapper, errors.email && styles.inputWrapperError]}>
-                                    <MaterialIcons name="mail" size={20} color="#64748b" style={styles.inputIcon} />
-                                    <Controller
-                                      control={control}
-                                      name="email"
-                                      render={({ field: { onChange, onBlur, value } }) => (
-                                        <TextInput
-                                            style={styles.input}
-                                            placeholder="Email or phone number"
-                                            placeholderTextColor="#64748b"
-                                            keyboardType="email-address"
-                                            autoCapitalize="none"
-                                            onBlur={onBlur}
-                                            onChangeText={onChange}
-                                            value={value}
-                                        />
-                                      )}
-                                    />
-                                </View>
-                                {errors.email && <Text style={styles.errorText}>{errors.email.message}</Text>}
-                            </View>
-
-                            <View style={styles.inputGroup}>
-                                <Text style={styles.label}>Password</Text>
-                                <View style={[styles.inputWrapper, errors.password && styles.inputWrapperError]}>
-                                    <MaterialIcons name="lock" size={20} color="#64748b" style={styles.inputIcon} />
-                                    <Controller
-                                      control={control}
-                                      name="password"
-                                      render={({ field: { onChange, onBlur, value } }) => (
-                                        <TextInput
-                                            style={styles.input}
-                                            placeholder="Enter your password"
-                                            placeholderTextColor="#64748b"
-                                            secureTextEntry={!showPassword}
-                                            onBlur={onBlur}
-                                            onChangeText={onChange}
-                                            value={value}
-                                        />
-                                      )}
-                                    />
-                                    <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIconWrapper}>
-                                        <MaterialIcons name={showPassword ? "visibility" : "visibility-off"} size={20} color="#64748b" />
-                                    </TouchableOpacity>
-                                </View>
-                                {errors.password && <Text style={styles.errorText}>{errors.password.message}</Text>}
-                            </View>
-
-                            <View style={styles.forgotPasswordContainer}>
-                                <TouchableOpacity onPress={() => router.push('/forgot-password')}>
-                                    <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
-                                </TouchableOpacity>
-                            </View>
-
-                            <TouchableOpacity style={styles.loginButton} onPress={handleSubmit(onSubmit)} disabled={isLoggingIn}>
-                                <Text style={styles.loginButtonText}>{isLoggingIn ? "Loading..." : "Login"}</Text>
-                                {!isLoggingIn && <MaterialIcons name="arrow-forward" size={20} color="#fff" />}
-                            </TouchableOpacity>
-                        </View>
-
-                        <View style={styles.dividerContainer}>
-                            <View style={styles.dividerLine} />
-                            <Text style={styles.dividerText}>or continue with</Text>
-                            <View style={styles.dividerLine} />
-                        </View>
-
-                        <TouchableOpacity 
-                            style={styles.googleButton} 
-                            onPress={() => promptAsync()} 
-                            disabled={!request || isGoogleLoggingIn}
-                        >
-                            <GoogleIcon />
-                            <Text style={styles.googleButtonText}>{isGoogleLoggingIn ? "Loading..." : "Continue with Google"}</Text>
-                        </TouchableOpacity>
-
-                        <View style={styles.signupContainer}>
-
-                            <Text style={styles.signupText}>Don&apos;t have an account? </Text>
-                            <TouchableOpacity onPress={() => router.push('/signup')}>
-                                <Text style={styles.signupLink}>Sign up</Text>
-                            </TouchableOpacity>
-                        </View>
-
-                    </Animated.View>
-                </ScrollView>
-            </KeyboardAvoidingView>
-        </SafeAreaView>
-    );
+  const back = () => router.canGoBack() ? router.back() : router.replace('/');
+  return (
+    <EntryFrame login onHeaderPress={back}>
+      <Text accessibilityRole="header" style={[styles.title, !wide && styles.center]}>Welcome Back</Text>
+      {(['email', 'password'] as const).map(name => {
+        const password = name === 'password';
+        const label = password ? 'Password' : 'Email or Phone';
+        return (
+          <Controller
+            key={name}
+            name={name}
+            control={control}
+            render={({ field, fieldState: { error } }) => (
+              <View style={styles.group}>
+                <Text style={styles.label}>{label}</Text>
+                <View
+                  onPointerEnter={() => setHovered(name)}
+                  onPointerLeave={() => setHovered(undefined)}
+                  style={[
+                    styles.field,
+                    hovered === name && !busy && styles.hover,
+                    error && styles.invalid,
+                    focused === name && styles.focus,
+                    busy && styles.disabled,
+                  ]}
+                >
+                  <Feather name={password ? 'lock' : 'mail'} color={color.hint} size={19} />
+                  <TextInput
+                    ref={node => {
+                      field.ref(node);
+                      if (password) passwordRef.current = node;
+                    }}
+                    accessibilityLabel={label}
+                    accessibilityHint={error?.message}
+                    accessibilityState={{ disabled: busy, busy }}
+                    editable={!busy}
+                    placeholder={password ? 'Enter your password' : 'Email or phone number'}
+                    placeholderTextColor={color.hint}
+                    selectionColor={color.accent}
+                    style={styles.input}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete={password ? 'current-password' : 'username'}
+                    keyboardType={password ? 'default' : 'email-address'}
+                    secureTextEntry={password && !showPassword}
+                    returnKeyType={password ? 'go' : 'next'}
+                    onSubmitEditing={() => password ? submit() : passwordRef.current?.focus()}
+                    onFocus={() => setFocused(name)}
+                    onBlur={() => { field.onBlur(); setFocused(undefined); }}
+                    onChangeText={value => { setFailure(undefined); field.onChange(value); }}
+                    value={field.value}
+                  />
+                  {password && (
+                    <Action kind="icon" icon={showPassword ? 'eye-off' : 'eye'}
+                      label={showPassword ? 'Hide password' : 'Show password'}
+                      disabled={busy} onPress={() => setShowPassword(value => !value)} />
+                  )}
+                </View>
+                {error && <Text accessibilityRole="alert" style={styles.error}>{error.message}</Text>}
+              </View>
+            )}
+          />
+        );
+      })}
+      <View style={styles.forgot}>
+        <Action label="Forgot Password?" kind="link" disabled={busy} onPress={() => router.push('/forgot-password')} />
+      </View>
+      <Action label="Login" icon="arrow-right" onPress={submit} loading={isLoggingIn || isSubmitting}
+        disabled={busy} error={failure?.source === 'login'} />
+      {failure?.source === 'login' && <Text accessibilityRole="alert" style={styles.error}>{failure.message}</Text>}
+      <View style={styles.divider}>
+        <View style={styles.line} />
+        <Text style={styles.muted}>or continue with</Text>
+        <View style={styles.line} />
+      </View>
+      <Action label="Continue with Google" kind="secondary" onPress={startGoogle}
+        leading={<Text style={styles.google}>G</Text>}
+        disabled={busy || !request} loading={googleBusy} error={failure?.source === 'google'} />
+      {failure?.source === 'google' && <Text accessibilityRole="alert" style={styles.error}>{failure.message}</Text>}
+      <View style={styles.signup}>
+        <Text style={styles.muted}>Don&apos;t have an account?</Text>
+        <Action label="Sign up" kind="link" disabled={busy} onPress={() => router.push('/signup')} />
+      </View>
+    </EntryFrame>
+  );
 }
 
 const styles = StyleSheet.create({
-    safe: { flex: 1, backgroundColor: '#111621' },
-    topGlow: { position: 'absolute', top: -height * 0.1, left: 0, width: '100%', height: '50%', backgroundColor: 'rgba(36, 99, 235, 0.1)', borderBottomLeftRadius: 300, borderBottomRightRadius: 300 },
-    flex: { flex: 1 },
-    scrollContent: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 32, paddingBottom: 24, alignItems: 'center' },
-    headerContainer: { alignItems: 'center', marginBottom: 24, width: '100%' },
-    logoBox: { width: 80, height: 80, borderRadius: 20, backgroundColor: '#2463eb', justifyContent: 'center', alignItems: 'center', shadowColor: '#2463eb', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 10, elevation: 10, marginBottom: 16 },
-    mainTitle: { color: '#ffffff', fontSize: 30, fontWeight: 'bold', letterSpacing: -0.5 },
-    subTitle: { color: '#94a3b8', fontSize: 14, marginTop: 6, fontWeight: '500' },
-    heroImageContainer: { width: '100%', height: 180, borderRadius: 12, overflow: 'hidden', marginBottom: 24, shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.5, shadowRadius: 15, elevation: 10 },
-    heroImage: { width: '100%', height: '100%', justifyContent: 'flex-end' },
-    heroOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(17, 22, 33, 0.6)' },
-    aiTag: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: 'rgba(17, 22, 33, 0.7)', margin: 12, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.1)' },
-    aiTagText: { color: '#ffffff', fontSize: 12, fontWeight: '600', marginLeft: 4 },
-    formContainer: { width: '100%' },
-    formTitle: { color: '#ffffff', fontSize: 20, fontWeight: '600', marginBottom: 16 },
-    inputGroup: { marginBottom: 16 },
-    label: { color: '#cbd5e1', fontSize: 14, fontWeight: '500', marginBottom: 6, marginLeft: 4 },
-    inputWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1c1f27', borderWidth: 1, borderColor: '#3b4354', borderRadius: 12, height: 52 },
-    inputWrapperError: { borderColor: '#ef4444' },
-    inputIcon: { paddingLeft: 16, paddingRight: 10 },
-    input: { flex: 1, color: '#ffffff', fontSize: 15, height: '100%', paddingRight: 16 },
-    eyeIconWrapper: { paddingHorizontal: 16, height: '100%', justifyContent: 'center' },
-    errorText: { color: '#ef4444', fontSize: 12, marginTop: 4, marginLeft: 4 },
-    forgotPasswordContainer: { alignItems: 'flex-end', marginBottom: 16 },
-    forgotPasswordText: { color: '#2463eb', fontSize: 14, fontWeight: '500' },
-    loginButton: { width: '100%', height: 52, backgroundColor: '#2463eb', borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', shadowColor: '#2463eb', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 8, elevation: 5 },
-    loginButtonText: { color: '#ffffff', fontSize: 16, fontWeight: '600', marginRight: 8 },
-    dividerContainer: { flexDirection: 'row', alignItems: 'center', paddingVertical: 24, width: '100%' },
-    dividerLine: { flex: 1, height: 1, backgroundColor: 'rgba(59, 67, 84, 0.5)' },
-    dividerText: { color: '#64748b', fontSize: 13, paddingHorizontal: 16, backgroundColor: '#111621' },
-    googleButton: { width: '100%', height: 52, backgroundColor: '#1c1f27', borderWidth: 1, borderColor: '#3b4354', borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
-    googleButtonText: { color: '#ffffff', fontSize: 15, fontWeight: '500', marginLeft: 12 },
-    signupContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingTop: 8 },
-    signupText: { color: '#94a3b8', fontSize: 14 },
-    signupLink: { color: '#ffffff', fontSize: 14, fontWeight: '500', textDecorationLine: 'underline', textDecorationColor: '#2463eb' },
+  title: { color: color.text, fontFamily: font.display, fontSize: 60, lineHeight: 64, textTransform: 'uppercase' },
+  center: { textAlign: 'center', fontSize: 48, lineHeight: 52 },
+  group: { marginTop: 16, gap: 8 },
+  label: { fontFamily: font.bold, color: color.text, fontSize: 14 },
+  field: {
+    backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, borderRadius: 12,
+    paddingLeft: 16, paddingRight: 8, gap: 12, flexDirection: 'row', alignItems: 'center', minHeight: 52,
+  },
+  hover: { borderColor: color.muted, backgroundColor: color.hover },
+  focus: { borderColor: color.accent, borderWidth: 2, paddingLeft: 15, paddingRight: 7 },
+  invalid: { borderColor: color.error },
+  disabled: { backgroundColor: color.canvas, borderColor: color.rule },
+  input: {
+    flex: 1, minWidth: 0, paddingVertical: 12, fontSize: 16, fontFamily: font.body,
+    color: color.text, outlineColor: 'transparent', outlineWidth: 0,
+  },
+  error: { fontSize: 14, lineHeight: 20, fontFamily: font.body, color: color.error, marginTop: 4 },
+  forgot: { alignItems: 'flex-end', marginBottom: 8 },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: 16, marginVertical: 16 },
+  line: { flex: 1, height: 1, backgroundColor: color.rule },
+  muted: { fontSize: 14, fontFamily: font.body, color: color.muted },
+  google: {
+    fontFamily: font.bold, fontSize: 16, color: '#C63028', backgroundColor: '#FFFFFF',
+    width: 24, lineHeight: 24, textAlign: 'center', borderRadius: 12, overflow: 'hidden',
+  },
+  signup: { marginTop: 12, justifyContent: 'center', alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
 });
