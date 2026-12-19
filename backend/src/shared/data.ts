@@ -45,15 +45,24 @@ export interface Profile {
 }
 
 export interface DietPreferences {
+    equationSex?: 'female' | 'male';
+    activity?: 'low' | 'light' | 'moderate' | 'high';
     dietType?: string;
     allergies: string[];
     intermittentFasting: boolean;
 }
 
 export interface DietPlan {
+    supplements: string[];
+    generatedAt: string;
     calories: number;
     protein: number;
     carbs: number;
     fats: number;
     meals: { name: string; description: string; calories: number; protein: number }[];
 }
+
+export type CoachReply =
+    | { type: 'text'; message: string }
+    | { type: 'workout_plan'; message: string; items: { exerciseId: string; sets: number; reps: number }[] }
+    | { type: 'diet_summary'; message: string; targets: Pick<DietPlan, 'calories' | 'protein' | 'carbs' | 'fats'> };

@@ -1,61 +1,81 @@
 import { Response } from 'express';
-import { z } from 'zod';
-import { env } from '../config/env';
 import { AuthRequest } from '../middleware/authMiddleware';
 import DietPlan from '../models/DietPlan';
 import User from '../models/User';
 import { DietPreferences } from '../shared/data';
-import { generateDietPlanBody } from '../services/aiService';
+import { aiFailure, requireKey } from '../services/gemini';
+import { generateMeals, targetsFor } from '../services/mealService';
 import { send, fail } from '../utils/respond';
 
-const amount = z.number().nonnegative();
-const generated = z.object({
-    calories: amount, protein: amount, carbs: amount, fats: amount,
-    meals: z.array(z.object({
-        name: z.string().min(1), description: z.string(), calories: amount, protein: amount,
-    })).min(1).max(12),
-});
-
 const defaults: DietPreferences = { allergies: [], intermittentFasting: false };
+const cooldown = 60 * 60_000;
 
-export async function getDietPlan(req: AuthRequest, res: Response) {
-    const userId = req.user!.id;
+function latest(userId: string) {
+    return DietPlan.findOne({ userId, 'meals.0': { $exists: true },
+        'meals.name': { $not: /^AI Generated Meal/i } }).sort({ createdAt: -1, _id: -1 }).lean();
+}
+
+async function snapshot(userId: string) {
     const [user, plan] = await Promise.all([
-        User.findById(userId).select('dietPreferences').lean(),
-        DietPlan.findOne({ userId, 'meals.name': { $ne: 'AI Generated Meal 1' } })
-            .sort({ createdAt: -1, _id: -1 }).lean(),
+        User.findById(userId).select('dietPreferences').lean(), latest(userId),
     ]);
-    return send(res, {
+    return {
         plan: plan ? {
             calories: plan.dailyCalories, protein: plan.protein, carbs: plan.carbs, fats: plan.fats,
             meals: plan.meals.map(({ name, description, calories, protein }) => ({ name, description, calories, protein })),
+            supplements: plan.supplements ?? [], generatedAt: plan.createdAt.toISOString(),
         } : null,
         preferences: user?.dietPreferences ?? defaults,
-    });
+        nextGenerationAt: plan ? new Date(plan.createdAt.getTime() + cooldown).toISOString() : null,
+    };
+}
+
+export async function getDietPlan(req: AuthRequest, res: Response) {
+    return send(res, await snapshot(req.user!.id));
 }
 
 export async function generateDietPlan(req: AuthRequest, res: Response) {
-    if (!env.GEMINI_API_KEY) return fail(res, 503, 'DIET_UNAVAILABLE', 'Diet generation is unavailable.');
-    const user = await User.findById(req.user!.id).lean();
-    if (!user?.age || !user.height || !user.weight || !user.fitness_goal) {
-        return fail(res, 400, 'PROFILE_INCOMPLETE', 'Add your age, height, weight and goal before generating a plan.');
-    }
+    const userId = req.user!.id;
+    const lock = new Date(Date.now() + 90_000);
     try {
-        const raw = await generateDietPlanBody({
-            age: user.age, height: user.height, weight: user.weight, goal: user.fitness_goal,
-            preferences: user.dietPreferences ?? defaults,
-        });
-        const plan = generated.parse(JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, '')));
-        const { calories, ...rest } = plan;
-        await DietPlan.create({ userId: user._id, dailyCalories: calories, ...rest });
-        return send(res, plan, 201);
-    } catch {
-        return fail(res, 502, 'DIET_GENERATION_FAILED', 'Could not generate a diet plan. Try again.');
+        requireKey();
+        // Atomically serialize requests across server instances. Expire a lock after a process crash.
+        const user = await User.findOneAndUpdate({
+            _id: userId, $or: [{ dietLockUntil: { $exists: false } }, { dietLockUntil: { $lte: new Date() } }],
+        }, { $set: { dietLockUntil: lock } }, { returnDocument: 'after' })
+            .select('age weight height fitness_goal dietPreferences').lean();
+        if (!user) return fail(res, 409, 'DIET_BUSY', 'A plan is already being generated. Please wait.');
+        try {
+            const plan = await latest(userId);
+            const remaining = plan ? plan.createdAt.getTime() + cooldown - Date.now() : 0;
+            if (remaining > 0) {
+                res.set('Retry-After', String(Math.ceil(remaining / 1000)));
+                return fail(res, 429, 'DIET_COOLDOWN', 'Regenerate in ' + Math.ceil(remaining / 60_000) + ' min.');
+            }
+            const preferences = user.dietPreferences ?? defaults;
+            const target = targetsFor(user, preferences);
+            const { meals } = await generateMeals(target, preferences);
+            if (!await User.exists({ _id: userId, dietLockUntil: lock })) {
+                return fail(res, 409, 'DIET_CHANGED', 'Your account changed. Please try again.');
+            }
+            const { calories, ...macros } = target;
+            await DietPlan.create({
+                userId, dailyCalories: calories, ...macros, meals, supplements: [],
+                dietType: preferences.dietType, intermittentFasting: preferences.intermittentFasting,
+            });
+        } finally {
+            await User.updateOne({ _id: userId, dietLockUntil: lock }, { $unset: { dietLockUntil: 1 } });
+        }
+        return send(res, await snapshot(userId), 201);
+    } catch (error) {
+        return aiFailure(res, error);
     }
 }
 
 export async function updateDietPreferences(req: AuthRequest, res: Response) {
-    const user = await User.findByIdAndUpdate(req.user!.id, { $set: { dietPreferences: req.body } }, { returnDocument: 'after' });
+    const user = await User.findByIdAndUpdate(req.user!.id, {
+        $set: { dietPreferences: req.body },
+    }, { returnDocument: 'after', runValidators: true });
     if (!user) return fail(res, 404, 'USER_MISSING', 'User not found');
     return send(res, user.dietPreferences);
 }

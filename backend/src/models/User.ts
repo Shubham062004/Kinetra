@@ -14,6 +14,7 @@ export interface IUser extends Document {
   weeklyCommitment?: number;
   preferences?: { notifications: boolean };
   dietPreferences?: DietPreferences;
+  dietLockUntil?: Date;
   otp_code?: string;
   otp_attempts?: number;
   otp_sent_at?: Date;
@@ -45,7 +46,10 @@ const UserSchema = new Schema<IUser>({
   preferences: {
       notifications: { type: Boolean, default: true },
   },
+  dietLockUntil: { type: Date, select: false },
   dietPreferences: {
+      equationSex: { type: String, enum: ['female', 'male'] },
+      activity: { type: String, enum: ['low', 'light', 'moderate', 'high'] },
       dietType: String,
       allergies: { type: [String], default: [] },
       intermittentFasting: { type: Boolean, default: false },
