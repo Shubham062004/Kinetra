@@ -37,7 +37,7 @@ beforeEach(async () => {
     const app = request(createApp());
     const ip = '192.0.2.' + ++clientNumber;
     http = Object.fromEntries(
-        ['get', 'post', 'put', 'delete'].map((method) => [
+        ['get', 'post', 'put', 'patch', 'delete'].map((method) => [
             method,
             (path) => app[method](path).set('X-Forwarded-For', ip),
         ]),
@@ -202,4 +202,245 @@ test('generated diet, preferences and cache headers stay isolated across account
     expect(secondRead.body.data.plan).toBeNull();
     expect(secondRead.body.data.preferences.dietType).toBeUndefined();
     await http.get('/api/diet').expect(401);
+});
+
+const jwt = require('jsonwebtoken');
+
+const protectedRoutes = [
+    ['post', '/api/auth/change-password'],
+    ['get', '/api/auth/me'],
+    ['get', '/api/user/profile'],
+    ['put', '/api/user/profile'],
+    ['get', '/api/user/stats'],
+    ['patch', '/api/user/settings'],
+    ['delete', '/api/user'],
+    ['get', '/api/dashboard/summary'],
+    ['get', '/api/workouts'],
+    ['get', '/api/workouts/history'],
+    ['get', '/api/workouts/activity'],
+    ['post', '/api/workouts/session'],
+    ['get', '/api/progress/weekly'],
+    ['get', '/api/diet'],
+    ['put', '/api/diet/preferences'],
+    ['post', '/api/diet/generate'],
+    ['post', '/api/ai/diet/generate'],
+    ['post', '/api/ai/chat'],
+];
+const publicRoutes = [
+    ['get', '/'],
+    ['get', '/health'],
+    ...['register', 'login', 'forgot-password', 'verify-otp', 'reset-password', 'google'].map((op) => [
+        'post',
+        '/api/auth/' + op,
+    ]),
+];
+
+test('every protected route rejects missing and expired sessions', async () => {
+    const account = await register('token-check');
+    const expired = jwt.sign({ id: account.id }, process.env.JWT_SECRET, {
+        expiresIn: -60,
+        algorithm: 'HS256',
+    });
+    for (const [method, path] of protectedRoutes) {
+        await http[method](path).expect(401);
+        await http[method](path)
+            .set('Authorization', 'Bearer ' + expired)
+            .expect(401);
+    }
+    await http.get('/api/auth/me').set('Authorization', 'Bearer invalid-session').expect(401);
+});
+
+test('every registered endpoint rejects an unexpected query field', async () => {
+    const account = await register('request-validation');
+    for (const [method, path] of [...publicRoutes, ...protectedRoutes]) {
+        const response = await http[method](path)
+            .set('Authorization', account.auth)
+            .query({ unexpected: 'unrecognized' })
+            .expect(400);
+        expect(response.body.error.code).toBe('INVALID_REQUEST');
+    }
+});
+
+test('login, settings, workout and diet reject unexpected body field types', async () => {
+    const account = await register('bad-types');
+    await http.post('/api/auth/login').send({ email: 7, password: false }).expect(400);
+    await http
+        .patch('/api/user/settings')
+        .set('Authorization', account.auth)
+        .send({ notifications: 'yes' })
+        .expect(400);
+    await http
+        .post('/api/workouts/session')
+        .set('Authorization', account.auth)
+        .send({
+            requestId: randomUUID(),
+            exerciseId: 'squats',
+            totalReps: 5,
+            durationSeconds: -1,
+            formScore: 80,
+        })
+        .expect(400);
+    await http
+        .put('/api/diet/preferences')
+        .set('Authorization', account.auth)
+        .send({ intermittentFasting: false, allergies: 'milk' })
+        .expect(400);
+    await http
+        .get('/api/diet')
+        .set('Origin', 'https://unconfigured.example.test')
+        .set('Authorization', account.auth)
+        .expect(403);
+});
+
+test('parallel saves count unique requests and private cursor IDs stay scoped to their owner', async () => {
+    const account = await register('parallel');
+    const another = await register('parallel-other');
+    const payload = {
+        exerciseId: 'squats',
+        requestId: randomUUID(),
+        totalReps: 5,
+        durationSeconds: 30,
+        formScore: 80,
+    };
+    const send = (requestId) =>
+        http
+            .post('/api/workouts/session')
+            .set('Authorization', account.auth)
+            .send({ ...payload, requestId })
+            .expect(201);
+    const responses = await Promise.all([
+        ...Array.from({ length: 8 }, () => send(payload.requestId)),
+        ...Array.from({ length: 8 }, () => send(randomUUID())),
+    ]);
+    expect(new Set(responses.map((r) => r.body.data.id)).size).toBe(9);
+    const stats = await Stats.findOne({ userId: account.id }).lean();
+    expect(stats.workouts).toBe(9);
+    expect(stats.durationSeconds).toBe(270);
+    const result = await http
+        .get('/api/workouts/history')
+        .set('Authorization', another.auth)
+        .query({ cursor: responses[0].body.data.id })
+        .expect(200);
+    expect(result.body.data).toEqual({ items: [], nextCursor: null });
+});
+
+test('workouts on either side of UTC midnight group into the correct local dates', async () => {
+    const account = await register('midnight');
+    await Session.insertMany(
+        ['2025-02-01T23:50:00Z', '2025-02-02T00:10:00Z'].map((completedAt) => ({
+            userId: account.id,
+            exerciseId: 'squats',
+            completedAt,
+            totalReps: 5,
+            durationSeconds: 60,
+        })),
+    );
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2025-02-02T12:00:00Z'));
+    const utc = await http
+        .get('/api/workouts/activity?offset=0')
+        .set('Authorization', account.auth)
+        .expect(200);
+    const east = await http
+        .get('/api/workouts/activity?offset=330')
+        .set('Authorization', account.auth)
+        .expect(200);
+    const west = await http
+        .get('/api/workouts/activity?offset=-480')
+        .set('Authorization', account.auth)
+        .expect(200);
+    expect(utc.body.data).toMatchObject({ streak: 2, today: { durationSeconds: 60 } });
+    expect(east.body.data).toMatchObject({ streak: 1, today: { durationSeconds: 120 } });
+    expect(west.body.data).toMatchObject({ streak: 1, today: { durationSeconds: 0 } });
+    expect(west.body.data.week.at(-2)).toMatchObject({ durationSeconds: 120 });
+});
+
+test('10,000 stored sessions return bounded history and accurate totals', async () => {
+    const account = await register('large-history');
+    const end = Date.now();
+    await Session.insertMany(
+        Array.from({ length: 10_000 }, (_, i) => ({
+            userId: account.id,
+            exerciseId: 'squats',
+            completedAt: new Date(end - i * 1000),
+            totalReps: 5,
+            durationSeconds: 20,
+            formScore: 90,
+        })),
+    );
+    const first = (
+        await http.get('/api/workouts/history?limit=100').set('Authorization', account.auth).expect(200)
+    ).body.data;
+    const second = (
+        await http
+            .get('/api/workouts/history')
+            .query({ cursor: first.nextCursor, limit: 100 })
+            .set('Authorization', account.auth)
+            .expect(200)
+    ).body.data;
+    expect(first.items).toHaveLength(100);
+    expect(second.items).toHaveLength(100);
+    expect(new Set([...first.items, ...second.items].map((item) => item.id)).size).toBe(200);
+    const stats = await http.get('/api/workouts/activity').set('Authorization', account.auth).expect(200);
+    expect(stats.body.data.totals).toMatchObject({
+        workouts: 10_000,
+        totalReps: 50_000,
+        durationSeconds: 200_000,
+    });
+    expect(stats.body.data.averageScore).toBe(90);
+});
+
+test('Gemini timeouts retry once and quota errors do not retry', async () => {
+    const account = await register('ai-errors');
+    const ask = () =>
+        http
+            .post('/api/ai/chat')
+            .set('Authorization', account.auth)
+            .send({ message: 'How can I improve my squat?' });
+    global.fetch.mockResolvedValueOnce(new Response('', { status: 429 }));
+    const quota = await ask().expect(429);
+    expect(quota.body.error.code).toBe('AI_QUOTA');
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    global.fetch.mockClear().mockImplementation(async (_url, input) => {
+        throw input.signal.reason;
+    });
+    const deadline = AbortSignal.abort(new DOMException('Fixture deadline', 'TimeoutError'));
+    const timeout = jest.spyOn(AbortSignal, 'timeout');
+    for (let i = 0; i < 2; i++) timeout.mockReturnValueOnce(deadline);
+    const response = await ask().expect(504);
+    expect(response.body.error.code).toBe('AI_TIMEOUT');
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+});
+
+test('password change and reset revoke every previously issued session', async () => {
+    const account = await register('revocation');
+    const second = await http
+        .post('/api/auth/login')
+        .send({ email: account.email, password: 'TestPassword12' })
+        .expect(200);
+    await http
+        .post('/api/auth/change-password')
+        .set('Authorization', account.auth)
+        .send({ currentPassword: 'TestPassword12', newPassword: 'ReplacementPassword12' })
+        .expect(200);
+    await http.get('/api/auth/me').set('Authorization', account.auth).expect(401);
+    await http
+        .get('/api/auth/me')
+        .set('Authorization', 'Bearer ' + second.body.data.token)
+        .expect(401);
+    const updated = await http
+        .post('/api/auth/login')
+        .send({ email: account.email, password: 'ReplacementPassword12' })
+        .expect(200);
+    const active = 'Bearer ' + updated.body.data.token;
+    await http.get('/api/auth/me').set('Authorization', active).expect(200);
+    await http.post('/api/auth/forgot-password').send({ email: account.email }).expect(200);
+    await http
+        .post('/api/auth/reset-password')
+        .send({
+            email: account.email,
+            otp: codes.get(account.email),
+            newPassword: 'ResetPassword12',
+        })
+        .expect(200);
+    await http.get('/api/auth/me').set('Authorization', active).expect(401);
 });

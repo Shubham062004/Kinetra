@@ -7,6 +7,7 @@ export interface IUser extends Document {
   name: string;
   email: string;
   password?: string;
+  sessionVersion?: number;
   age?: number;
   height?: number;
   weight?: number;
@@ -46,6 +47,7 @@ const UserSchema = new Schema<IUser>({
   preferences: {
       notifications: { type: Boolean, default: true },
   },
+  sessionVersion: { type: Number, default: 0 },
   dietLockUntil: { type: Date, select: false },
   dietPreferences: {
       equationSex: { type: String, enum: ['female', 'male'] },
@@ -66,7 +68,7 @@ const UserSchema = new Schema<IUser>({
 
 UserSchema.set('toJSON', {
     transform(_doc, result) {
-        for (const key of ['password', 'otp_code', 'otp_attempts', 'otp_sent_at', 'otp_expires_at']) {
+        for (const key of ['password', 'sessionVersion', 'otp_code', 'otp_attempts', 'otp_sent_at', 'otp_expires_at']) {
             Reflect.deleteProperty(result, key);
         }
         return result;
