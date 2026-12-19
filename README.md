@@ -185,14 +185,15 @@ Scan the QR code with **Expo Go** on your phone.
 ```env
 PORT=5000
 MONGODB_URI=mongodb+srv://<user>:<pass>@cluster.mongodb.net/astra-fit
-JWT_SECRET=your_super_secret_key
+JWT_SECRET=<random secret of at least 32 characters>
 
 # Optional — Google OAuth
 GOOGLE_CLIENT_ID=your_google_client_id
 
-# Optional — OTP emails
-EMAIL_USER=your@email.com
-EMAIL_PASS=your_email_password
+# Required in production for password resets
+BREVO_API_KEY=
+MAIL_FROM_EMAIL=
+MAIL_FROM_NAME=Kinetra
 ```
 
 ---

@@ -2,20 +2,13 @@ import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { hashPassword } from '../utils/hashPassword';
 import { env } from '../config/env';
 import User from '../models/User';
-import transporter from '../config/mailer';
+import { sendEmail } from '../utils/sendEmail';
 
 const maxAttempts = 5;
 export const resetFields = { otp_code: 1, otp_expires_at: 1, otp_attempts: 1, otp_sent_at: 1 } as const;
 
 function digest(email: string, code: string) {
     return createHmac('sha256', env.JWT_SECRET).update('password-reset:' + email + ':' + code).digest();
-}
-
-async function sendCode(email: string, code: string) {
-    await transporter.sendMail({
-        from: env.EMAIL_USER, to: email, subject: 'Kinetra password reset',
-        text: 'Your code is ' + code + '. It expires in 10 minutes.',
-    });
 }
 
 export async function requestReset(email: string) {
@@ -33,7 +26,7 @@ export async function requestReset(email: string) {
         },
     });
     if (result.modifiedCount) {
-        void sendCode(email, code).catch(() => console.error('Reset email delivery failed'));
+        void sendEmail(email, code).catch(() => console.error('Reset email delivery failed'));
     }
 }
 

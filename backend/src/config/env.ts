@@ -7,6 +7,7 @@ const list = z.string().default('').transform(value =>
     value.split(',').map(item => item.trim()).filter(Boolean)
 );
 const origin = z.url().refine(value => {
+    if (!URL.canParse(value)) return false;
     const url = new URL(value);
     return ['https:', 'http:'].includes(url.protocol) && url.origin === value;
 });
@@ -20,10 +21,15 @@ const schema = z.object({
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
     GOOGLE_CLIENT_ID: z.string().optional(),
     GEMINI_API_KEY: z.string().optional(),
-    EMAIL_HOST: z.string().optional(),
-    EMAIL_PORT: z.string().optional(),
-    EMAIL_USER: z.string().optional(),
-    EMAIL_PASS: z.string().optional(),
+    BREVO_API_KEY: z.string().trim().optional(),
+    MAIL_FROM_EMAIL: z.union([z.email(), z.literal('')]).optional(),
+    MAIL_FROM_NAME: z.string().trim().optional(),
+}).superRefine((config, context) => {
+    if (config.NODE_ENV === 'production' || config.BREVO_API_KEY) {
+        for (const key of ['BREVO_API_KEY', 'MAIL_FROM_EMAIL', 'MAIL_FROM_NAME'] as const) {
+            if (!config[key]) context.addIssue({ code: 'custom', path: [key], message: 'Required for Brevo' });
+        }
+    }
 });
 
 const result = schema.safeParse(process.env);
