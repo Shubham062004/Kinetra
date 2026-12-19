@@ -1,4 +1,4 @@
-# AstraFit welcome and sign-in
+# Kinetra welcome and sign-in
 
 The public entry route introduces camera-based posture tracking. **Get Started** opens the existing login flow. Returning users can also use **Log in** in the header. The authenticated workout and account screens retain their existing design.
 
@@ -33,7 +33,7 @@ The main action has a 16:1 contrast ratio. Supporting text on the canvas measure
 
 - [Welcome](../../app/onboarding1.tsx) and [login](../../app/login.tsx) use the [shared controls and layout](../../components/entry/) and [theme](../../constants/entryTheme.ts).
 - The preview retains the original 92% example. The SVG and photo scale together. The screen does not activate the camera. The progress animation respects reduced motion.
-- The existing AstraFit logo is reused. The fonts and their SIL Open Font Licenses are in [assets/fonts](../../assets/fonts/).
+- The existing Kinetra logo is reused. The fonts and their SIL Open Font Licenses are in [assets/fonts](../../assets/fonts/).
 - The built-in image generator created [the lunge photograph](../../assets/images/lunge.jpg). The app bundles a JPEG version of the original square image.
 
 <details>

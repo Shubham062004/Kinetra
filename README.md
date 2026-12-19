@@ -1,4 +1,4 @@
-# 🏋️ AstraFit
+# 🏋️ Kinetra
 
 ### AI-Powered Personal Trainer — Your Camera is Your Coach
 
@@ -9,7 +9,7 @@
 [![TensorFlow](https://img.shields.io/badge/TensorFlow.js-MoveNet-orange?logo=tensorflow)](https://www.tensorflow.org/js)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
-AstraFit turns your smartphone camera into a real-time personal trainer — detecting full-body pose, validating exercise form, counting reps, and tracking your fitness journey. No wearables. No gym equipment. Just your phone.
+Kinetra turns your smartphone camera into a real-time personal trainer — detecting full-body pose, validating exercise form, counting reps, and tracking your fitness journey. No wearables. No gym equipment. Just your phone.
 
 </div>
 
@@ -36,8 +36,8 @@ AstraFit turns your smartphone camera into a real-time personal trainer — dete
 ## 🏗️ Architecture
 
 ```
-AstraFit/
-├── astra-fit/               ← React Native / Expo frontend
+Kinetra/
+├── AstraFit/               ← React Native / Expo frontend
 │   ├── app/                 ← Expo Router screens
 │   │   ├── (tabs)/          ← Tab screens (Home, Workouts, Progress, Diet, AI, Profile)
 │   │   ├── workout-screen.tsx   ← Live AI workout tracker
@@ -151,8 +151,8 @@ Running TFjs inside a WebView (browser JS context) gives us:
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/Shubham062004/AstraFit.git
-cd AstraFit
+git clone https://github.com/Shubham062004/Kinetra.git
+cd Kinetra
 ```
 
 ### 2. Backend setup
@@ -170,7 +170,7 @@ npm run dev
 
 ### 3. Frontend setup
 ```bash
-cd astra-fit
+cd AstraFit
 npm install --legacy-peer-deps
 npx expo start -c
 ```
@@ -184,7 +184,7 @@ Scan the QR code with **Expo Go** on your phone.
 ### Backend — `backend/.env`
 ```env
 PORT=5000
-MONGODB_URI=mongodb+srv://<user>:<pass>@cluster.mongodb.net/astra-fit
+MONGODB_URI=mongodb+srv://<user>:<pass>@cluster.mongodb.net/kinetra
 JWT_SECRET=your_super_secret_key
 
 # Optional — Google OAuth
@@ -262,11 +262,11 @@ Password    OAuth
 
 | File | Role |
 |---|---|
-| `astra-fit/app/workout-screen.tsx` | Core workout AI screen |
-| `astra-fit/src/components/PoseDetectionView.jsx` | WebView ML engine |
-| `astra-fit/src/components/SkeletonOverlay.jsx` | SVG skeleton renderer |
-| `astra-fit/src/ml/postureAnalyzer.js` | Joint angle + posture scoring |
-| `astra-fit/src/ml/poseDetector.js` | MoveNet model loader |
+| `AstraFit/app/workout-screen.tsx` | Core workout AI screen |
+| `AstraFit/src/components/PoseDetectionView.jsx` | WebView ML engine |
+| `AstraFit/src/components/SkeletonOverlay.jsx` | SVG skeleton renderer |
+| `AstraFit/src/ml/postureAnalyzer.js` | Joint angle + posture scoring |
+| `AstraFit/src/ml/poseDetector.js` | MoveNet model loader |
 | `backend/src/controllers/authController.ts` | Auth logic |
 | `backend/src/models/User.ts` | User mongoose schema |
 | `backend/src/server.ts` | Express app entry point |
@@ -315,11 +315,11 @@ Password    OAuth
 
 | File | Role |
 |---|---|
-| `astra-fit/app/workout-screen.tsx` | Core workout AI screen |
-| `astra-fit/src/components/PoseDetectionView.jsx` | WebView ML engine |
-| `astra-fit/src/components/SkeletonOverlay.jsx` | SVG skeleton renderer |
-| `astra-fit/src/ml/postureAnalyzer.js` | Joint angle + posture scoring |
-| `astra-fit/src/ml/poseDetector.js` | MoveNet model loader |
+| `AstraFit/app/workout-screen.tsx` | Core workout AI screen |
+| `AstraFit/src/components/PoseDetectionView.jsx` | WebView ML engine |
+| `AstraFit/src/components/SkeletonOverlay.jsx` | SVG skeleton renderer |
+| `AstraFit/src/ml/postureAnalyzer.js` | Joint angle + posture scoring |
+| `AstraFit/src/ml/poseDetector.js` | MoveNet model loader |
 | `backend/src/controllers/authController.ts` | Auth logic |
 | `backend/src/models/User.ts` | User mongoose schema |
 | `backend/src/server.ts` | Express app entry point |

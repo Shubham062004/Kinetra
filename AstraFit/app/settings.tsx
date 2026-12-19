@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import React from 'react';
 import { View, Text, ScrollView, ImageBackground, TouchableOpacity, Switch, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -162,8 +163,8 @@ export default function Settings() {
 
         {/* Footer */}
         <View className="items-center mb-10">
-          <Text className="text-slate-400 text-sm">AstraFit © 2026</Text>
-          <Text className="mt-1 font-medium text-slate-400 text-sm">Version 2.4.0</Text>
+          <Text className="text-slate-400 text-sm">Kinetra (c) 2026</Text>
+          <Text className="mt-1 font-medium text-slate-400 text-sm">Version {Constants.expoConfig?.version}</Text>
         </View>
       </ScrollView>
     </SafeAreaView>

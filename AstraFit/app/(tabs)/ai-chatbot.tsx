@@ -15,7 +15,7 @@ interface Message {
 export default function AIChatbotScreen() {
     const { user } = useAuthStore();
     const [messages, setMessages] = useState<Message[]>([
-        { id: '1', role: 'ai', content: "Hello! I'm your AstraFit AI Coach. How can I help you reach your goals today?" }
+        { id: '1', role: 'ai', content: "Hello! I'm your Kinetra AI Coach. How can I help you reach your goals today?" }
     ]);
     const [inputText, setInputText] = useState('');
     const [isLoading, setIsLoading] = useState(false);

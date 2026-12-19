@@ -34,7 +34,7 @@ export function EntryFrame({ login = false, onHeaderPress, children }: FrameProp
               <View style={styles.mark}>
                 <Image source={require('../../assets/images/in-app-logo.png')} style={styles.logo} />
               </View>
-              <Text style={styles.wordmark}>AstraFit</Text>
+              <Text style={styles.wordmark}>Kinetra</Text>
             </View>
             <Action kind="header" label={login ? 'Back' : 'Log in'} icon={login ? 'arrow-left' : 'arrow-up-right'} onPress={onHeaderPress} />
           </View>
