@@ -1,6 +1,7 @@
 import { AuthRequest } from '../middleware/authMiddleware';
 import { hashPassword } from '../utils/hashPassword';
 import { resetFields } from '../services/otpService';
+import { randomBytes } from 'node:crypto';
 import { env } from '../config/env';
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
@@ -123,58 +124,34 @@ export const resetPassword = async (req: Request, res: Response) => {
 };
 
 import { OAuth2Client } from 'google-auth-library';
-const client = new OAuth2Client(env.GOOGLE_CLIENT_ID);
+const client = new OAuth2Client();
+const audiences = env.GOOGLE_CLIENT_IDS.length ? env.GOOGLE_CLIENT_IDS :
+    (env.GOOGLE_CLIENT_ID ? [env.GOOGLE_CLIENT_ID] : []);
 
-export const googleAuth = async (req: Request, res: Response): Promise<void> => {
-    try {
-        const { idToken } = req.body;
-        
-        if (!idToken) {
-            res.status(400).json({ success: false, message: 'Google ID token is required' });
-            return;
-        }
-
-        const ticket = await client.verifyIdToken({
-            idToken,
-            audience: env.GOOGLE_CLIENT_ID,
-        });
-        
-        const payload = ticket.getPayload();
-        if (!payload || !payload.email) {
-            res.status(400).json({ success: false, message: 'Invalid Google token' });
-            return;
-        }
-
-        const { email, name } = payload;
-        let user = await findUserByEmail(email);
-
-        if (!user) {
-            // Create user if they don't exist
-            // Generate a random password for Google-auth users
-            user = await createUser({
-                name: name || 'Google User',
-                email,
-                password: Math.random().toString(36).slice(-8) + 'A1!',
-            });
-        }
-
-        const token = generateToken(user._id.toString());
-
-        res.status(200).json({
-            message: 'Logged in successfully with Google',
-            user: {
-                id: user._id,
-                name: user.name,
-                email: user.email,
-            },
-            token
-        });
-
-    } catch (error) {
-
-        res.status(401).json({ success: false, message: 'Invalid Google token or server error' });
+export const googleAuth = async (req: Request, res: Response) => {
+    if (!audiences.length) {
+        return res.status(503).json({ success: false, message: 'Google login unavailable' });
     }
+    const ticket = await client.verifyIdToken({
+        idToken: req.body.idToken,
+        audience: audiences,
+    }).catch(() => null);
+    const payload = ticket?.getPayload();
+    if (!payload?.email || !payload.email_verified) {
+        return res.status(401).json({ success: false, message: 'Invalid Google token' });
+    }
+    const email = payload.email.trim().toLowerCase();
+    const user = await findUserByEmail(email) ?? await createUser({
+        name: payload.name || 'Google User',
+        email,
+        password: randomBytes(32).toString('hex'),
+    });
+    res.json({
+        user: { id: user._id, name: user.name, email: user.email },
+        token: generateToken(user._id.toString()),
+    });
 };
+
 import User from '../models/User';
 
 export const getMe = async (req: any, res: Response): Promise<void> => {

@@ -1,3 +1,4 @@
+import { useGoogleSignIn } from '../src/hooks/useGoogleSignIn';
 import { isStrongPassword, passwordHint } from '../../backend/src/shared/password';
 import React, { useRef, useEffect, useState } from 'react';
 import {
@@ -22,17 +23,13 @@ import { useForm as useHookForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useAuth } from '../src/hooks/useAuth';
-import * as WebBrowser from 'expo-web-browser';
-import * as Google from 'expo-auth-session/providers/google';
-import * as AuthSession from 'expo-auth-session';
 
-WebBrowser.maybeCompleteAuthSession();
 
 const { width, height } = Dimensions.get('window');
 
 const signupSchema = z.object({
   name: z.string().min(2, 'Name is required'),
-  email: z.string().min(5, 'Please enter a valid email or phone'),
+  email: z.string().trim().email('Enter a valid email'),
   password: z.string().refine(isStrongPassword, passwordHint),
   confirmPassword: z.string(),
   age: z.string().optional(),
@@ -63,29 +60,10 @@ export default function SignUpScreen() {
     const [showPassword, setShowPassword] = useState(false);
     const [termsAccepted, setTermsAccepted] = useState(false);
 
-    const redirectUri = AuthSession.makeRedirectUri();
-
-    const [request, response, promptAsync] = Google.useAuthRequest({
-        webClientId: "688334401903-ec00cbeekct22ltjgvn7bnv6tjvs9p35.apps.googleusercontent.com",
-        iosClientId: "688334401903-ec00cbeekct22ltjgvn7bnv6tjvs9p35.apps.googleusercontent.com",
-        androidClientId: "688334401903-ec00cbeekct22ltjgvn7bnv6tjvs9p35.apps.googleusercontent.com",
-        redirectUri
-    });
-
-    useEffect(() => {
-        console.log("GOOGLE_REDIRECT_URI_TO_WHITELIST:", redirectUri);
-    }, [redirectUri]);
-
-    useEffect(() => {
-        if (response?.type === 'success') {
-            const { id_token } = response.params;
-            if (id_token) {
-                googleLogin(id_token).catch((err: any) => {
-                    Alert.alert("Google Login Failed", err?.response?.data?.message || "Something went wrong");
-                });
-            }
-        }
-    }, [response]);
+    const google = useGoogleSignIn(googleLogin);
+    const startGoogle = () => google.signIn().catch(() =>
+        Alert.alert('Google login failed', 'Please try again.')
+    );
 
     const {
         control,
@@ -188,7 +166,7 @@ export default function SignUpScreen() {
                         </View>
 
                         <View style={styles.inputGroup}>
-                            <Text style={styles.label}>Email or Phone</Text>
+                            <Text style={styles.label}>Email</Text>
                             <View style={[styles.inputWrapper, errors.email && styles.inputWrapperError]}>
                                 <MaterialIcons name="alternate-email" size={20} color="#64748b" style={styles.inputIcon} />
                                 <Controller
@@ -197,7 +175,7 @@ export default function SignUpScreen() {
                                     render={({ field: { onChange, onBlur, value } }) => (
                                       <TextInput
                                           style={styles.input}
-                                          placeholder="Email or phone number"
+                                          placeholder="Email"
                                           placeholderTextColor="#64748b"
                                           keyboardType="email-address"
                                           autoCapitalize="none"
@@ -361,21 +339,22 @@ export default function SignUpScreen() {
                             {!isRegistering && <MaterialIcons name="arrow-forward" size={20} color="#ffffff" />}
                         </TouchableOpacity>
 
-                        <View style={styles.dividerContainer}>
-                            <View style={styles.dividerLine} />
-                            <Text style={styles.dividerText}>or continue with</Text>
-                            <View style={styles.dividerLine} />
-                        </View>
+                        {google.available && (<>
+                            <View style={styles.dividerContainer}>
+                                <View style={styles.dividerLine} />
+                                <Text style={styles.dividerText}>or continue with</Text>
+                                <View style={styles.dividerLine} />
+                            </View>
 
-                        <TouchableOpacity 
-                            style={styles.googleButton} 
-                            onPress={() => promptAsync()} 
-                            disabled={!request || isGoogleLoggingIn}
-                        >
-                            <GoogleIcon />
-                            <Text style={styles.googleButtonText}>{isGoogleLoggingIn ? "Loading..." : "Continue with Google"}</Text>
-                        </TouchableOpacity>
-
+                            <TouchableOpacity
+                                style={styles.googleButton}
+                                onPress={startGoogle}
+                                disabled={google.pending || isGoogleLoggingIn}
+                            >
+                                <GoogleIcon />
+                                <Text style={styles.googleButtonText}>{isGoogleLoggingIn ? "Loading..." : "Continue with Google"}</Text>
+                            </TouchableOpacity>
+                        </>)}
                         <View style={styles.loginRedirectContainer}>
                             <Text style={styles.loginRedirectText}>Already have an account? </Text>
                             <TouchableOpacity onPress={() => router.push('/login')}>

@@ -1,10 +1,8 @@
+import { useGoogleSignIn } from '../src/hooks/useGoogleSignIn';
 import { Feather } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
-import * as AuthSession from 'expo-auth-session';
-import * as Google from 'expo-auth-session/providers/google';
 import { useRouter } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useEntryLayout } from '../components/entry/useEntryLayout';
@@ -14,12 +12,10 @@ import { EntryFrame } from '../components/entry/EntryFrame';
 import { color, font } from '../constants/entryTheme';
 import { useAuth } from '../src/hooks/useAuth';
 
-WebBrowser.maybeCompleteAuthSession();
 
-const googleClient = '688334401903-ec00cbeekct22ltjgvn7bnv6tjvs9p35.apps.googleusercontent.com';
 
 const loginSchema = z.object({
-  email: z.string().min(5, 'Please enter a valid email or phone'),
+  email: z.string().trim().email('Enter a valid email'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
 });
 
@@ -35,24 +31,18 @@ export default function LoginScreen() {
   const { wide } = useEntryLayout();
   const { login, isLoggingIn, googleLogin, isGoogleLoggingIn } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
-  const [openingGoogle, setOpeningGoogle] = useState(false);
+  const google = useGoogleSignIn(googleLogin);
   const [failure, setFailure] = useState<{ source: 'google' | 'login'; message: string }>();
   const [focused, setFocused] = useState<string>();
   const [hovered, setHovered] = useState<string>();
   const passwordRef = useRef<TextInput | null>(null);
-  const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
-    webClientId: googleClient,
-    iosClientId: googleClient,
-    androidClientId: googleClient,
-    redirectUri: AuthSession.makeRedirectUri(),
-  });
 
   const { control, handleSubmit, formState: { isSubmitting } } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
   });
 
-  const googleBusy = openingGoogle || isGoogleLoggingIn;
+  const googleBusy = google.pending || isGoogleLoggingIn;
   const busy = isSubmitting || isLoggingIn || googleBusy;
   const submit = handleSubmit(async data => {
     if (busy) return;
@@ -66,25 +56,12 @@ export default function LoginScreen() {
 
   const startGoogle = async () => {
     setFailure(undefined);
-    setOpeningGoogle(true);
     try {
-      await promptAsync();
-    } catch {
-      setFailure({ source: 'google', message: 'Could not open Google sign-in. Please try again.' });
-    } finally {
-      setOpeningGoogle(false);
+      await google.signIn();
+    } catch (error) {
+      setFailure({ source: 'google', message: failureMessage(error, 'Google login failed. Try again.') });
     }
   };
-
-  useEffect(() => {
-    if (response?.type === 'success' && response.params.id_token) {
-      googleLogin(response.params.id_token).catch(error => {
-        setFailure({ source: 'google', message: failureMessage(error, 'Google login failed. Please try again.') });
-      });
-    } else if (response?.type === 'error' || response?.type === 'success') {
-      setFailure({ source: 'google', message: 'Could not complete Google sign-in. Please try again.' });
-    }
-  }, [response, googleLogin]);
 
   const back = () => router.canGoBack() ? router.back() : router.replace('/');
   return (
@@ -92,7 +69,7 @@ export default function LoginScreen() {
       <Text accessibilityRole="header" style={[styles.title, !wide && styles.center]}>Welcome Back</Text>
       {(['email', 'password'] as const).map(name => {
         const password = name === 'password';
-        const label = password ? 'Password' : 'Email or Phone';
+        const label = password ? 'Password' : 'Email';
         return (
           <Controller
             key={name}
@@ -122,7 +99,7 @@ export default function LoginScreen() {
                     accessibilityHint={error?.message}
                     accessibilityState={{ disabled: busy, busy }}
                     editable={!busy}
-                    placeholder={password ? 'Enter your password' : 'Email or phone number'}
+                    placeholder={password ? 'Enter your password' : 'Email'}
                     placeholderTextColor={color.hint}
                     selectionColor={color.accent}
                     style={styles.input}
@@ -156,15 +133,17 @@ export default function LoginScreen() {
       <Action label="Login" icon="arrow-right" onPress={submit} loading={isLoggingIn || isSubmitting}
         disabled={busy} error={failure?.source === 'login'} />
       {failure?.source === 'login' && <Text accessibilityRole="alert" style={styles.error}>{failure.message}</Text>}
-      <View style={styles.divider}>
-        <View style={styles.line} />
-        <Text style={styles.muted}>or continue with</Text>
-        <View style={styles.line} />
-      </View>
-      <Action label="Continue with Google" kind="secondary" onPress={startGoogle}
-        leading={<Text style={styles.google}>G</Text>}
-        disabled={busy || !request} loading={googleBusy} error={failure?.source === 'google'} />
-      {failure?.source === 'google' && <Text accessibilityRole="alert" style={styles.error}>{failure.message}</Text>}
+      {google.available && (<>
+        <View style={styles.divider}>
+          <View style={styles.line} />
+          <Text style={styles.muted}>or continue with</Text>
+          <View style={styles.line} />
+        </View>
+        <Action label="Continue with Google" kind="secondary" onPress={startGoogle}
+          leading={<Text style={styles.google}>G</Text>}
+          disabled={busy} loading={googleBusy} error={failure?.source === 'google'} />
+        {failure?.source === 'google' && <Text accessibilityRole="alert" style={styles.error}>{failure.message}</Text>}
+      </>)}
       <View style={styles.signup}>
         <Text style={styles.muted}>Don&apos;t have an account?</Text>
         <Action label="Sign up" kind="link" disabled={busy} onPress={() => router.push('/signup')} />

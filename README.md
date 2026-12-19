@@ -190,7 +190,7 @@ MONGODB_URI=mongodb+srv://<user>:<pass>@cluster.mongodb.net/astra-fit
 JWT_SECRET=<random secret of at least 32 characters>
 
 # Optional — Google OAuth
-GOOGLE_CLIENT_ID=your_google_client_id
+GOOGLE_CLIENT_IDS=<comma-separated OAuth audiences>
 
 # Required in production for password resets
 BREVO_API_KEY=
