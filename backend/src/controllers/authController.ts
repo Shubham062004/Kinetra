@@ -1,12 +1,12 @@
 import { AuthRequest } from '../middleware/authMiddleware';
 import { hashPassword } from '../utils/hashPassword';
-import { resetFields } from '../services/otpService';
 import { randomBytes } from 'node:crypto';
 import { env } from '../config/env';
 import { Request, Response } from 'express';
-import bcrypt from 'bcryptjs';
-import { findUserByEmail, createUser } from '../services/authService';
-import { requestReset, verifyCode } from '../services/otpService';
+import { OAuth2Client } from 'google-auth-library';
+import User from '../models/User';
+import { findUserByEmail, createUser, resolveEmail } from '../services/authService';
+import { requestReset, verifyCode, resetFields } from '../services/otpService';
 import { generateToken } from '../utils/jwt';
 import { isStrongPassword, passwordHint } from '../shared/password';
 
@@ -32,7 +32,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 
         const user = await createUser({
             name,
-            email,
+            email: email.toLowerCase(),
             password,
             age,
             height,
@@ -55,8 +55,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
             },
             token
         });
-    } catch (error) {
-
+    } catch {
         res.status(500).json({ success: false, message: 'Server error' });
     }
 };
@@ -70,13 +69,13 @@ export const login = async (req: Request, res: Response): Promise<void> => {
             return;
         }
 
-        const user = await User.findOne({ email }).select('+password');
+        const user = await User.findOne({ email: await resolveEmail(email) }).select('+password');
         if (!user) {
             res.status(401).json({ success: false, message: 'Invalid email or password' });
             return;
         }
 
-        const isMatch = await bcrypt.compare(password, user.password as string);
+        const isMatch = await user.matchPassword(password);
         if (!isMatch) {
             res.status(401).json({ success: false, message: 'Invalid email or password' });
             return;
@@ -93,20 +92,19 @@ export const login = async (req: Request, res: Response): Promise<void> => {
             },
             token
         });
-    } catch (error) {
-
+    } catch {
         res.status(500).json({ success: false, message: 'Server error' });
     }
 };
 
 export const forgotPassword = async (req: Request, res: Response) => {
-    await requestReset(req.body.email);
+    await requestReset(await resolveEmail(req.body.email));
     res.json({ message: 'If the account exists, a code will be sent.' });
 };
 
 export const verifyOtp = async (req: Request, res: Response) => {
     const { email, otp } = req.body;
-    if (!await verifyCode(email, otp)) {
+    if (!await verifyCode(await resolveEmail(email), otp)) {
         return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
     }
     res.json({ message: 'OTP verified successfully' });
@@ -117,13 +115,12 @@ export const resetPassword = async (req: Request, res: Response) => {
     if (!isStrongPassword(newPassword)) {
         return res.status(400).json({ success: false, message: passwordHint });
     }
-    if (!await verifyCode(email, otp, newPassword)) {
+    if (!await verifyCode(await resolveEmail(email), otp, newPassword)) {
         return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
     }
     res.json({ message: 'Password updated successfully' });
 };
 
-import { OAuth2Client } from 'google-auth-library';
 const client = new OAuth2Client();
 const audiences = env.GOOGLE_CLIENT_IDS.length ? env.GOOGLE_CLIENT_IDS :
     (env.GOOGLE_CLIENT_ID ? [env.GOOGLE_CLIENT_ID] : []);
@@ -152,18 +149,15 @@ export const googleAuth = async (req: Request, res: Response) => {
     });
 };
 
-import User from '../models/User';
-
-export const getMe = async (req: any, res: Response): Promise<void> => {
+export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-        const user = await User.findById(req.user.id).select('-password');
+        const user = await User.findById(req.user!.id);
         if (!user) {
             res.status(404).json({ success: false, message: 'User not found' });
             return;
         }
         res.status(200).json({ user });
-    } catch (error) {
-
+    } catch {
         res.status(500).json({ success: false, message: 'Server error' });
     }
 };
