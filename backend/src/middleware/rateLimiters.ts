@@ -1,10 +1,11 @@
-import rateLimit from 'express-rate-limit';
+import rateLimit, { Options } from 'express-rate-limit';
+import { fail } from '../utils/respond';
 import { AuthRequest } from './authMiddleware';
 
-const defaults = {
+const defaults: Partial<Options> = {
     standardHeaders: true,
     legacyHeaders: false,
-    message: { success: false, message: 'Too many requests. Try again later.' },
+    handler: (_req, res) => { fail(res, 429, 'RATE_LIMITED', 'Too many requests. Try again later.'); },
 };
 
 export function authLimits() {

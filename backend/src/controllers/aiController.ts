@@ -1,56 +1,32 @@
 import { Request, Response } from 'express';
-import { generateChatResponse, generateDietPlanBody } from '../services/aiService';
+import { z } from 'zod';
+import { env } from '../config/env';
+import { generateChatResponse } from '../services/aiService';
+import { fail, send } from '../utils/respond';
 
-export const handleAIChat = async (req: Request, res: Response) => {
-  try {
-    const { message } = req.body;
-    if (!message) {
-      return res.status(400).json({ success: false, message: 'Message is required' });
-    }
+const workout = z.array(z.object({ exercise: z.string(), sets: z.number(), reps: z.number() }));
+const diet = z.array(z.object({ meal: z.string(), calories: z.number() }));
 
-    const aiResponse = await generateChatResponse(message);
-    
-    let workoutPlan = [];
-    let dietPlan = [];
-    let finalMessage = aiResponse;
-
-    // Try to extract structured data from AI response if present
+export async function handleAIChat(req: Request, res: Response) {
+    if (!env.GEMINI_API_KEY) return fail(res, 503, 'AI_UNAVAILABLE', 'AI coaching is unavailable.');
     try {
-        const jsonMatch = aiResponse.match(/\{[\s\S]*\}/);
-        if (jsonMatch) {
-            const parsed = JSON.parse(jsonMatch[0]);
-            if (parsed.type === 'workout_plan') workoutPlan = parsed.plan || [];
-            if (parsed.type === 'diet_plan') dietPlan = parsed.plan || [];
-            
-            // Remove the JSON block from the readable message
-            finalMessage = aiResponse.replace(jsonMatch[0], '').trim();
+        const response = await generateChatResponse(req.body.message);
+        const block = response.match(/\{[\s\S]*\}/);
+        let workoutPlan: z.infer<typeof workout> = [];
+        let dietPlan: z.infer<typeof diet> = [];
+        let message = response.trim();
+        if (block) {
+            try {
+                const parsed = JSON.parse(block[0]);
+                if (parsed.type === 'workout_plan') workoutPlan = workout.parse(parsed.plan);
+                if (parsed.type === 'diet_plan') dietPlan = diet.parse(parsed.plan);
+                if (workoutPlan.length || dietPlan.length) message = response.replace(block[0], '').trim();
+            } catch {
+                // Plain-text replies may contain braces.
+            }
         }
-    } catch (e) {
-        // Just send as text if parsing fails
+        return send(res, { message, workoutPlan, dietPlan });
+    } catch {
+        return fail(res, 502, 'AI_FAILED', 'Could not reach the AI coach.');
     }
-
-    res.status(200).json({ 
-        success: true, 
-        message: finalMessage || "Here is your plan:", 
-        workoutPlan, 
-        dietPlan 
-    });
-  } catch (error: any) {
-
-    res.status(500).json({ success: false, message: 'Server error' });
-  }
-};
-
-export const handleGenerateDiet = async (req: Request, res: Response) => {
-  try {
-    const dietResponse = await generateDietPlanBody(req.body);
-    const jsonMatch = dietResponse.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-        const parsed = JSON.parse(jsonMatch[0]);
-        return res.status(200).json({ success: true, diet: parsed });
-    }
-    res.status(200).json({ success: true, raw: dietResponse });
-  } catch (error: any) {
-    res.status(500).json({ success: false, message: 'Server error' });
-  }
-};
+}

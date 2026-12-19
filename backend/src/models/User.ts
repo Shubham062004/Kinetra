@@ -1,6 +1,7 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
 import { hashPassword } from '../utils/hashPassword';
 import bcrypt from 'bcryptjs';
+import { DietPreferences } from '../shared/data';
 
 export interface IUser extends Document {
   name: string;
@@ -10,6 +11,9 @@ export interface IUser extends Document {
   height?: number;
   weight?: number;
   fitness_goal?: string;
+  weeklyCommitment?: number;
+  preferences?: { notifications: boolean };
+  dietPreferences?: DietPreferences;
   otp_code?: string;
   otp_attempts?: number;
   otp_sent_at?: Date;
@@ -37,6 +41,15 @@ const UserSchema = new Schema<IUser>({
   height: Number,
   weight: Number,
   fitness_goal: String,
+  weeklyCommitment: { type: Number, min: 1, max: 7 },
+  preferences: {
+      notifications: { type: Boolean, default: true },
+  },
+  dietPreferences: {
+      dietType: String,
+      allergies: { type: [String], default: [] },
+      intermittentFasting: { type: Boolean, default: false },
+  },
   otp_code: { type: String, select: false },
   otp_expires_at: { type: Date, select: false },
   otp_attempts: { type: Number, select: false },

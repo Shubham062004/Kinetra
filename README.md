@@ -48,7 +48,6 @@ AstraFit/
 │       ├── ml/
 │       │   ├── poseDetector.js      ← TFHub MoveNet model loader
 │       │   ├── postureAnalyzer.js   ← Joint angle calculator + posture scorer
-│       │   └── exerciseLibrary.ts   ← Exercise definitions
 │       ├── components/
 │       │   ├── PoseDetectionView.jsx ← Hidden WebView: TFjs + MoveNet (WebGL)
 │       │   └── SkeletonOverlay.jsx   ← SVG skeleton renderer
@@ -213,29 +212,29 @@ Base URL: `http://localhost:5000/api`
 | `POST` | `/auth/forgot-password` | Send OTP to email |
 | `POST` | `/auth/verify-otp` | Verify OTP code |
 | `POST` | `/auth/reset-password` | Reset password with OTP |
+| `POST` | `/auth/change-password` | Change password with current password |
 | `GET` | `/auth/me` | Get current user (auth required) |
 
 ### Workouts
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/workouts` | Get all workouts |
+| `GET` | `/workouts` | Read the exercise catalog |
 | `POST` | `/workouts/session` | Save completed workout session |
-| `GET` | `/workouts/history` | Get session history |
+| `GET` | `/workouts/history` | Page through saved sessions using `limit` and `cursor` |
+| `GET` | `/workouts/activity` | Read totals, streak and the last seven days. Pass `offset` in minutes east of UTC |
 
 ### User & Progress
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/users/profile` | Get user profile |
-| `PUT` | `/users/profile` | Update user profile |
-| `GET` | `/progress` | Get progress stats |
-| `POST` | `/progress` | Log progress entry |
+| `GET` | `/user/profile` | Get profile and preferences |
+| `PUT` | `/user/profile` | Update profile and goals |
+| `PATCH` | `/user/settings` | Update the notifications preference |
+| `GET` | `/diet` | Read the latest plan and saved preferences |
+| `PUT` | `/diet/preferences` | Save diet type, allergies and intermittent fasting |
+| `POST` | `/ai/diet/generate` | Generate and save a plan from the profile and preferences |
+| `POST` | `/ai/chat` | Send a message to the AI coach |
 
-### Other
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/dashboard` | Get dashboard summary |
-| `GET` | `/diet` | Get diet plan |
-| `POST` | `/ai/chat` | AI chatbot message |
+The API returns `{ success: true, data }` on success and `{ success: false, error: { code, message } }` on failure. Deploy the updated mobile app alongside the API contract change. Build the backend from the full repository checkout so it can read the mobile exercise catalog.
 
 ---
 
@@ -352,3 +351,11 @@ Built with ❤️ by [Shubham](https://github.com/Shubham062004)
 ⭐ Star this repo if you found it useful!
 
 </div>
+
+### Migrating existing workouts
+
+Run `npm run migrate:workouts` from `backend` for a dry run. Review the counts and take a database backup. Run `npm run migrate:workouts -- --apply` once with the old API stopped, then deploy the new API. The script can be rerun after an interruption.
+
+Historical camera durations already used seconds. The migration keeps those values and rebuilds user totals from sessions. It keeps an unidentified session with a missing catalog ID, excludes ambiguous legacy perfect scores from the average, and reports malformed records for review. Legacy calorie estimates use the saved weight, or 70 kg when absent. The old mock meal plan is excluded from diet reads.
+
+`GET /health` returns status and uptime. Add `?deep=1` to check MongoDB as well.

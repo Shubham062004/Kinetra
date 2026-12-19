@@ -12,6 +12,7 @@ import { useAuthStore } from '../src/store/authStore';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { View } from 'react-native';
+import { wakeServer } from '../src/services/api';
 import { entryFonts } from '../constants/entryTheme';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
@@ -49,6 +50,7 @@ export default function RootLayout() {
   const { isAuthenticated, isLoading, loadStoredAuth } = useAuthStore();
   
   useEffect(() => {
+    void wakeServer().catch(() => {});
     loadStoredAuth();
   }, [loadStoredAuth]);
 

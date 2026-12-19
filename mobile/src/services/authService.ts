@@ -1,19 +1,18 @@
-import axiosClient from '../api/axiosClient';
-import { AuthResponse } from '../types/apiTypes';
+import { request } from './api';
+import { auth, message, profile } from './contracts';
+
+type Credentials = { email: string; password: string };
+type Registration = Credentials & { name: string; age?: number; height?: number; weight?: number; goal?: string };
 
 export const authService = {
-  login: async (credentials: any): Promise<AuthResponse> => {
-    const response = await axiosClient.post('auth/login', credentials);
-    return response.data;
-  },
-
-  register: async (userData: any): Promise<AuthResponse> => {
-    const response = await axiosClient.post('auth/register', userData);
-    return response.data;
-  },
-
-  googleAuth: async (idToken: string): Promise<AuthResponse> => {
-    const response = await axiosClient.post('auth/google', { idToken });
-    return response.data;
-  }
+  login: (data: Credentials) => request(auth, { url: 'auth/login', method: 'POST', public: true, data }),
+  register: (data: Registration) => request(auth, { url: 'auth/register', method: 'POST', public: true, data }),
+  googleAuth: (idToken: string) => request(auth, { url: 'auth/google', method: 'POST', public: true, data: { idToken } }),
+  me: () => request(profile, { url: 'auth/me' }),
+  forgot: (email: string) => request(message, { url: 'auth/forgot-password', method: 'POST', public: true, data: { email } }),
+  verify: (email: string, otp: string) => request(message, { url: 'auth/verify-otp', method: 'POST', public: true, data: { email, otp } }),
+  reset: (email: string, otp: string, newPassword: string) =>
+    request(message, { url: 'auth/reset-password', method: 'POST', public: true, data: { email, otp, newPassword } }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request(message, { url: 'auth/change-password', method: 'POST', data: { currentPassword, newPassword } }),
 };

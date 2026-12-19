@@ -1,3 +1,4 @@
+import { fail } from '../utils/respond';
 import { Request, RequestHandler } from 'express';
 import User from '../models/User';
 import { verifyToken } from '../utils/jwt';
@@ -15,7 +16,7 @@ export const protect: RequestHandler = async (req, res, next) => {
         identity = undefined;
     }
     if (!identity || !await User.exists({ _id: identity.id })) {
-        res.status(401).json({ success: false, message: 'Authentication required' });
+        fail(res, 401, 'UNAUTHORIZED', 'Authentication required');
         return;
     }
     Object.assign(req, { user: identity });

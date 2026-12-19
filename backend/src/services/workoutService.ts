@@ -1,118 +1,134 @@
-import mongoose from 'mongoose';
-import Workout from '../models/Workout';
+import { Types } from 'mongoose';
+import { z } from 'zod';
 import WorkoutSession from '../models/WorkoutSession';
 import UserStats from '../models/UserStats';
+import User from '../models/User';
+import { getExercise } from '../config/exercises';
+import { ActivitySummary, HistoryPage, WorkoutEntry, WorkoutTotals } from '../shared/data';
+import { schemas } from '../validators';
 
-export const getAllWorkouts = async () => {
-    return await Workout.find({});
+const totals = {
+    workouts: { $sum: 1 },
+    totalReps: { $sum: '$totalReps' },
+    durationSeconds: { $sum: '$durationSeconds' },
+    calories: { $sum: '$calories' },
 };
+const empty: WorkoutTotals = { workouts: 0, totalReps: 0, durationSeconds: 0, calories: 0 };
+const dayMilliseconds = 86_400_000;
 
-export const getTodayPlan = async () => {
-    // Return a mocked today's plan based on the user's prompt
-    const plan = await Workout.find({}).limit(4);
-    if (plan.length === 0) {
-        return [
-            { id: '1', name: 'Pushups', difficulty: 'Beginner', duration: 5, image: 'https://images.unsplash.com/photo-1598971639058-fab3c3109a00?w=500&h=500&fit=crop', isLocked: false },
-            { id: '2', name: 'Squats', difficulty: 'Intermediate', duration: 8, image: 'https://images.unsplash.com/photo-1574680096145-d05b474e2155?w=500&h=500&fit=crop', isLocked: false },
-            { id: '3', name: 'Planks', difficulty: 'Beginner', duration: 3, image: 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=500&h=500&fit=crop', isLocked: false },
-            { id: '4', name: 'Lunges', difficulty: 'Intermediate', duration: 10, image: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=500&h=500&fit=crop', isLocked: true },
-        ];
-    }
-    return plan;
-};
+export function estimateCalories(met: number, seconds: number, weight?: number | null) {
+    return Math.round(met * 3.5 * (weight && weight > 0 ? weight : 70) / 200 * seconds / 60);
+}
 
-export const startWorkout = async (userId: string, workoutId: string) => {
-    // Just a basic method to log the start or create an initial session
-    // This could also just throw an error if workout doesn't exist
-    // Returning dummy success if workoutId is basically a placeholder
-    return { message: "Workout started successfully", workoutId };
-};
-
-export const completeWorkout = async (
-    userId: string,
-    workoutId: string,
-    sessionData: { duration: number; reps: number; calories: number }
-) => {
-    const { duration, reps, calories } = sessionData;
-
-    // Fetch workout name for exerciseName
-    let exerciseName = "Unknown Workout";
-    try {
-        if (mongoose.Types.ObjectId.isValid(workoutId)) {
-            const workout = await Workout.findById(workoutId);
-            if (workout) exerciseName = workout.name;
-        }
-    } catch (e) {}
-
-    // Create session
-    try {
-        await WorkoutSession.create({
+export async function rebuildStats(userId: Types.ObjectId): Promise<WorkoutTotals> {
+    const [stats = empty] = await WorkoutSession.aggregate<WorkoutTotals>([
+        { $match: { userId, durationSeconds: { $exists: true } } },
+        { $group: { _id: null, ...totals } },
+        { $project: { _id: 0 } },
+    ]);
+    // A delayed save must not overwrite a more recent aggregate.
+    await UserStats.updateOne({ userId }, [
+        { $set: {
             userId,
-            exerciseName,
-            totalReps: reps || 0,
-            duration,
-            caloriesBurned: calories,
-            formAccuracy: 100, // Default for manual completion
-        });
-    } catch(err) {
-        console.error("Error creating session:", err);
-    }
-
-    // Update Dashboard Statistics
-    let stats = await UserStats.findOne({ userId });
-    
-    if (!stats) {
-        stats = await UserStats.create({
-            userId,
-            totalReps: reps || 0,
-            workoutDuration: duration || 0,
-            caloriesBurned: calories || 0,
-            weeklyProgress: 0.1, 
-        });
-    } else {
-        stats.totalReps += (reps || 0);
-        stats.workoutDuration += (duration || 0);
-        stats.caloriesBurned += (calories || 0);
-        stats.weeklyProgress = Math.min(stats.weeklyProgress + 0.1, 1.0);
-        await stats.save();
-    }
-
-    return { message: "Workout completed", stats };
-};
-
-export const saveMLSession = async (
-    userId: string,
-    sessionData: { exerciseName: string; totalReps: number; duration: number; caloriesBurned: number; formAccuracy: number }
-) => {
-    const { exerciseName, totalReps, duration, caloriesBurned, formAccuracy } = sessionData;
-
-    const session = await WorkoutSession.create({
-        userId,
-        exerciseName,
-        totalReps,
-        duration,
-        caloriesBurned,
-        formAccuracy,
+            ...Object.fromEntries(Object.entries(stats).map(([field, value]) => [
+                field, { $cond: [{ $lte: [{ $ifNull: ['$workouts', 0] }, stats.workouts] }, value, '$' + field] },
+            ])),
+        } },
+        { $unset: ['workoutDuration', 'caloriesBurned', 'weeklyProgress'] },
+    ], { upsert: true, updatePipeline: true }).catch(async (error: unknown) => {
+        if (typeof error !== 'object' || !error || !('code' in error) || error.code !== 11000) throw error;
+        // A concurrent first save created the row. Recompute rather than reusing stale totals.
+        return rebuildStats(userId);
     });
+    return stats;
+}
 
-    // Update Dashboard Statistics
-    let stats = await UserStats.findOne({ userId });
-    
-    if (!stats) {
-        stats = await UserStats.create({
-            userId,
-            totalReps,
-            workoutDuration: duration,
-            caloriesBurned,
-            weeklyProgress: 0.05,
-        });
-    } else {
-        stats.totalReps += totalReps;
-        stats.workoutDuration += Math.round(duration / 60); // assuming duration is in seconds for ML, but minutes for stats
-        stats.caloriesBurned += caloriesBurned;
-        stats.weeklyProgress = Math.min(stats.weeklyProgress + 0.05, 1.0);
-        await stats.save();
+function entry(session: { _id: Types.ObjectId; exerciseId?: string | null; totalReps: number;
+    durationSeconds: number; calories?: number | null; formScore?: number | null; completedAt: Date }): WorkoutEntry {
+    return {
+        id: session._id.toString(), exerciseId: session.exerciseId ?? null, totalReps: session.totalReps,
+        durationSeconds: session.durationSeconds, calories: session.calories ?? null,
+        formScore: session.formScore ?? null, completedAt: session.completedAt.toISOString(),
+    };
+}
+
+export async function saveMLSession(id: string, input: z.infer<typeof schemas.session>) {
+    const userId = new Types.ObjectId(id);
+    const exercise = getExercise(input.exerciseId);
+    const user = await User.findById(userId).select('weight').lean();
+    if (!exercise?.ready || !exercise.aiTracked || !user) return null;
+
+    const identity = { userId, requestId: input.requestId };
+    const data = {
+        ...input, userId, completedAt: new Date(),
+        calories: estimateCalories(exercise.met, input.durationSeconds, user.weight),
+    };
+    const session = await WorkoutSession.findOneAndUpdate(identity, { $setOnInsert: data }, {
+        upsert: true, returnDocument: 'after',
+    }).catch(async (error: unknown) => {
+        if (typeof error === 'object' && error && 'code' in error && error.code === 11000) {
+            return WorkoutSession.findOne(identity);
+        }
+        throw error;
+    });
+    if (!session) throw new Error('Session could not be saved');
+    await rebuildStats(userId);
+    return entry(session);
+}
+
+export async function getHistory(id: string, limit: number, cursor?: string): Promise<HistoryPage> {
+    const userId = new Types.ObjectId(id);
+    const after = cursor ? await WorkoutSession.findOne({ _id: cursor, userId }).select('completedAt').lean() : null;
+    if (cursor && !after) return { items: [], nextCursor: null };
+    const filter = after ? { $or: [
+        { completedAt: { $lt: after.completedAt } },
+        { completedAt: after.completedAt, _id: { $lt: after._id } },
+    ] } : {};
+    const sessions = await WorkoutSession.find({ userId, durationSeconds: { $exists: true }, ...filter })
+        .sort({ completedAt: -1, _id: -1 }).limit(limit + 1).lean();
+    const items = sessions.slice(0, limit).map(entry);
+    return { items, nextCursor: sessions.length > limit ? items[limit - 1].id : null };
+}
+
+export async function getActivity(id: string, offsetMinutes: number): Promise<ActivitySummary> {
+    const userId = new Types.ObjectId(id);
+    const offset = offsetMinutes * 60_000;
+    const today = Math.floor((Date.now() + offset) / dayMilliseconds);
+    const rows = await WorkoutSession.aggregate<WorkoutTotals & {
+        _id: number; scoreSum: number; scoreCount: number;
+    }>([
+        { $match: { userId, durationSeconds: { $exists: true }, completedAt: { $lte: new Date() } } },
+        { $group: {
+            _id: { $floor: { $divide: [{ $add: [{ $toLong: '$completedAt' }, offset] }, dayMilliseconds] } },
+            ...totals,
+            scoreSum: { $sum: '$formScore' },
+            scoreCount: { $sum: { $cond: [{ $isNumber: '$formScore' }, 1, 0] } },
+        } },
+    ]);
+    const days = new Map(rows.map(row => [row._id, row]));
+    const dayTotals = (day: number): WorkoutTotals => {
+        const { workouts, totalReps, durationSeconds, calories } = days.get(day) ?? empty;
+        return { workouts, totalReps, durationSeconds, calories };
+    };
+    const overall = { ...empty };
+    let scoreSum = 0;
+    let scoreCount = 0;
+    for (const row of rows) {
+        overall.workouts += row.workouts;
+        overall.totalReps += row.totalReps;
+        overall.durationSeconds += row.durationSeconds;
+        overall.calories += row.calories;
+        scoreSum += row.scoreSum;
+        scoreCount += row.scoreCount;
     }
-
-    return session;
-};
+    let streak = 0;
+    for (let day = days.has(today) ? today : today - 1; days.has(day); day--) streak++;
+    return {
+        today: dayTotals(today), totals: overall, streak,
+        averageScore: scoreCount ? Math.round(scoreSum / scoreCount) : null,
+        week: Array.from({ length: 7 }, (_, index) => {
+            const day = today - 6 + index;
+            return { date: new Date(day * dayMilliseconds).toISOString().slice(0, 10), ...dayTotals(day) };
+        }),
+    };
+}

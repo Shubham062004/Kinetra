@@ -3,8 +3,6 @@ import { storage } from '../utils/storage';
 import { User } from '../types/apiTypes';
 
 import { queryClient } from './queryClient';
-import { useUserStore } from './userStore';
-import { useWorkoutStore } from './workoutStore';
 
 let removingToken = Promise.resolve();
 
@@ -39,8 +37,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     // Clear memory synchronously so concurrent failures cannot sign out twice.
     set({ user: null, token: null, isAuthenticated: false, isLoading: false, loginRequired: true });
     queryClient.clear();
-    useUserStore.setState(useUserStore.getInitialState());
-    useWorkoutStore.setState(useWorkoutStore.getInitialState());
     removingToken = storage.removeItem('userToken').catch(() => {
       console.error('Could not remove stored session');
     });
@@ -51,9 +47,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const token = await storage.getItem('userToken');
       if (!token || get().loginRequired || get().isAuthenticated) return;
       set({ token });
-      const { default: axiosClient } = await import('../api/axiosClient');
-      const response = await axiosClient.get('auth/me');
-      if (get().token === token) set({ user: response.data.user, isAuthenticated: true });
+      const { authService } = await import('../services/authService');
+      const user = await authService.me();
+      if (get().token === token) set({ user, isAuthenticated: true });
     } catch {
       // A rejected token is handled by the interceptor. Keep stored credentials on network errors.
       if (!get().isAuthenticated) set({ token: null });

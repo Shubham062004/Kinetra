@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
-import axiosClient from '../src/api/axiosClient';
+import { authService } from '../src/services/authService';
 
 export default function VerifyOtpScreen() {
     const router = useRouter();
@@ -40,11 +40,11 @@ export default function VerifyOtpScreen() {
 
         setIsLoading(true);
         try {
-            await axiosClient.post('/auth/verify-otp', { email, otp });
+            await authService.verify(email, otp);
             useResetCode.setState({ email, code: otp });
             router.replace({ pathname: '/reset-password', params: { email } });
         } catch (error: any) {
-            Alert.alert("Error", error.response?.data?.message || "Invalid OTP.");
+            Alert.alert("Error", error.message || "Invalid OTP.");
         } finally {
             setIsLoading(false);
         }
@@ -54,11 +54,11 @@ export default function VerifyOtpScreen() {
         if (countdown > 0) return;
         
         try {
-            await axiosClient.post('/auth/forgot-password', { email });
+            await authService.forgot(email);
             Alert.alert("Success", "If the account exists, a new code will be sent.");
             setCountdown(60);
         } catch (error: any) {
-            Alert.alert("Error", error.response?.data?.message || "Failed to resend OTP.");
+            Alert.alert("Error", error.message || "Failed to resend OTP.");
         }
     };
 

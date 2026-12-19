@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
-import axiosClient from '../src/api/axiosClient';
+import { authService } from '../src/services/authService';
 
 export default function ResetPasswordScreen() {
     const router = useRouter();
@@ -55,15 +55,15 @@ export default function ResetPasswordScreen() {
 
         setIsLoading(true);
         try {
-            const response = await axiosClient.post('/auth/reset-password', { email, otp, newPassword });
-            Alert.alert("Success", response.data.message, [
+            const response = await authService.reset(email, otp, newPassword);
+            Alert.alert("Success", response.message, [
                 {
                     text: "Login",
                     onPress: () => router.replace('/login')
                 }
             ]);
         } catch (error: any) {
-            Alert.alert("Error", error.response?.data?.message || "Invalid or expired OTP.");
+            Alert.alert("Error", error.message || "Invalid or expired OTP.");
         } finally {
             setIsLoading(false);
         }

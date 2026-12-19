@@ -1,3 +1,4 @@
+import { fail } from '../utils/respond';
 import { RequestHandler } from 'express';
 
 export function hasUnsafeKeys(value: unknown, depth = 0): boolean {
@@ -11,7 +12,7 @@ export function hasUnsafeKeys(value: unknown, depth = 0): boolean {
 
 export const sanitize: RequestHandler = (req, res, next) => {
     if (hasUnsafeKeys(req.body) || hasUnsafeKeys(req.query) || hasUnsafeKeys(req.params)) {
-        res.status(400).json({ success: false, message: 'Invalid request keys' });
+        fail(res, 400, 'INVALID_REQUEST', 'Invalid request keys');
         return;
     }
     next();
