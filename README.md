@@ -37,7 +37,7 @@ AstraFit turns your smartphone camera into a real-time personal trainer — dete
 
 ```
 AstraFit/
-├── astra-fit/               ← React Native / Expo frontend
+├── mobile/               ← React Native / Expo frontend
 │   ├── app/                 ← Expo Router screens
 │   │   ├── (tabs)/          ← Tab screens (Home, Workouts, Progress, Diet, AI, Profile)
 │   │   ├── workout-screen.tsx   ← Live AI workout tracker
@@ -170,7 +170,9 @@ npm run dev
 
 ### 3. Frontend setup
 ```bash
-cd astra-fit
+cd mobile
+cp .env.example .env.local
+# Set EXPO_PUBLIC_API_URL to the backend base URL including /api
 npm install --legacy-peer-deps
 npx expo start -c
 ```
@@ -263,11 +265,11 @@ Password    OAuth
 
 | File | Role |
 |---|---|
-| `astra-fit/app/workout-screen.tsx` | Core workout AI screen |
-| `astra-fit/src/components/PoseDetectionView.jsx` | WebView ML engine |
-| `astra-fit/src/components/SkeletonOverlay.jsx` | SVG skeleton renderer |
-| `astra-fit/src/ml/postureAnalyzer.js` | Joint angle + posture scoring |
-| `astra-fit/src/ml/poseDetector.js` | MoveNet model loader |
+| `mobile/app/workout-screen.tsx` | Core workout AI screen |
+| `mobile/src/components/PoseDetectionView.jsx` | WebView ML engine |
+| `mobile/src/components/SkeletonOverlay.jsx` | SVG skeleton renderer |
+| `mobile/src/ml/postureAnalyzer.js` | Joint angle + posture scoring |
+| `mobile/src/ml/poseDetector.js` | MoveNet model loader |
 | `backend/src/controllers/authController.ts` | Auth logic |
 | `backend/src/models/User.ts` | User mongoose schema |
 | `backend/src/server.ts` | Express app entry point |
@@ -316,11 +318,11 @@ Password    OAuth
 
 | File | Role |
 |---|---|
-| `astra-fit/app/workout-screen.tsx` | Core workout AI screen |
-| `astra-fit/src/components/PoseDetectionView.jsx` | WebView ML engine |
-| `astra-fit/src/components/SkeletonOverlay.jsx` | SVG skeleton renderer |
-| `astra-fit/src/ml/postureAnalyzer.js` | Joint angle + posture scoring |
-| `astra-fit/src/ml/poseDetector.js` | MoveNet model loader |
+| `mobile/app/workout-screen.tsx` | Core workout AI screen |
+| `mobile/src/components/PoseDetectionView.jsx` | WebView ML engine |
+| `mobile/src/components/SkeletonOverlay.jsx` | SVG skeleton renderer |
+| `mobile/src/ml/postureAnalyzer.js` | Joint angle + posture scoring |
+| `mobile/src/ml/poseDetector.js` | MoveNet model loader |
 | `backend/src/controllers/authController.ts` | Auth logic |
 | `backend/src/models/User.ts` | User mongoose schema |
 | `backend/src/server.ts` | Express app entry point |

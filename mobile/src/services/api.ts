@@ -1,14 +1,9 @@
 import axios from 'axios';
 import { storage } from '../utils/storage';
-import { Platform } from 'react-native';
-import Constants from 'expo-constants';
-
-// Production backend (Render)
-const BASE_URL = 'https://smart-gym-backend-x1w0.onrender.com/api';
-// const BASE_URL = 'http://localhost:5000/api';
+import { config as appConfig } from '../config/env';
 
 const api = axios.create({
-  baseURL: BASE_URL,
+  baseURL: appConfig.apiUrl,
   timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
@@ -18,6 +13,7 @@ const api = axios.create({
 // Request interceptor
 api.interceptors.request.use(
   async (config) => {
+    if (!appConfig.apiUrl) throw new Error('Set EXPO_PUBLIC_API_URL to your API base URL.');
     const token = await storage.getItem('userToken');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
