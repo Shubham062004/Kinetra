@@ -75,8 +75,8 @@
     "category": "weights",
     "difficulty": "Advanced",
     "minutes": 10,
-    "aiTracked": false,
-    "ready": false,
+    "aiTracked": true,
+    "ready": true,
     "met": 5
   },
   {
@@ -85,8 +85,8 @@
     "category": "bodyweight",
     "difficulty": "Beginner",
     "minutes": 6,
-    "aiTracked": false,
-    "ready": false,
+    "aiTracked": true,
+    "ready": true,
     "met": 3.8
   },
   {
