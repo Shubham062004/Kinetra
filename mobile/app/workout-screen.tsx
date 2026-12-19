@@ -21,7 +21,7 @@ import { randomUUID } from 'expo-crypto';
 import { workoutService, type SessionInput } from '../src/services/workoutService';
 import SkeletonOverlay from '../src/components/SkeletonOverlay';
 import PoseDetectionView from '../src/components/PoseDetectionView';
-import { analyzeExercise } from '../src/features/workout/ml/exerciseEngine';
+import { analyzeExercise, initialState } from '../src/features/workout/ml/exerciseEngine';
 import { getExerciseById } from '../src/features/workout/config/exerciseConfig';
 
 const { width, height } = Dimensions.get('window');
@@ -59,7 +59,7 @@ export default function WorkoutScreen() {
 
   const timerRef = useRef<any>(null);
   const capturingRef = useRef(false);
-  const exerciseStateRef = useRef({ stage: 'up', reps: 0, prevScore: 100, feedback: 'Waiting for AI model…' });
+  const exerciseStateRef = useRef(initialState);
 
   // ── Draggable Bottom Sheet ─────────────────────────────────────────────────
   const MAX_DOWN = height * 0.48;
@@ -158,30 +158,13 @@ export default function WorkoutScreen() {
     // Process exercise using dynamic engine
     const result = analyzeExercise(exercise.id, kps, currentState);
 
-    // Update state ref
-    exerciseStateRef.current = {
-       ...currentState,
-       stage: result.stage,
-       reps: result.reps,
-       prevScore: (result as any).prevScore !== undefined ? (result as any).prevScore : currentState.prevScore,
-       feedback: result.feedback || currentState.feedback
-    };
-
-    if (detected && !isPaused && typeof result.formAccuracy === 'number' && Number.isFinite(result.formAccuracy)) {
-      score.current.sum += Math.max(0, Math.min(100, result.formAccuracy));
-      score.current.count++;
-    }
-
-    // Update UI
-    setFormAccuracy(result.formAccuracy || 0);
-    setMetrics(result.metrics || []);
+    if (!result || isPaused || !detected) return;
+    exerciseStateRef.current = result.state;
+    score.current.sum += result.formAccuracy;
+    score.current.count++;
+    setFormAccuracy(result.formAccuracy);
     setFeedback(result.feedback);
-    
-    // Update React state for reps if changed
-    if (result.reps !== currentState.reps) {
-       setReps(result.reps);
-    }
-
+    if (result.state.reps !== currentState.reps) setReps(result.state.reps);
   }, [exercise, isPaused]);
 
   const handleModelReady = useCallback(() => {
