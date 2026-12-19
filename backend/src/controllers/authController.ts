@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 import { findUserByEmail, createUser } from '../services/authService';
 import { requestReset, verifyCode } from '../services/otpService';
 import { generateToken } from '../utils/jwt';
-import { validatePassword } from '../utils/passwordValidator';
+import { isStrongPassword, passwordHint } from '../shared/password';
 
 export const register = async (req: Request, res: Response): Promise<void> => {
     try {
@@ -15,9 +15,8 @@ export const register = async (req: Request, res: Response): Promise<void> => {
              return;
         }
 
-        const passwordValidation = validatePassword(password);
-        if (!passwordValidation.isValid) {
-            res.status(400).json({ success: false, message: passwordValidation.error });
+        if (!isStrongPassword(password)) {
+            res.status(400).json({ success: false, message: passwordHint });
             return;
         }
 
@@ -37,7 +36,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
             goal
         });
 
-        const token = generateToken(user._id.toString(), user.email);
+        const token = generateToken(user._id.toString());
 
         res.status(201).json({
             message: 'User registered successfully',
@@ -79,7 +78,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
             return;
         }
 
-        const token = generateToken(user._id.toString(), user.email);
+        const token = generateToken(user._id.toString());
 
         res.status(200).json({
             message: 'Logged in successfully',
@@ -111,9 +110,8 @@ export const verifyOtp = async (req: Request, res: Response) => {
 
 export const resetPassword = async (req: Request, res: Response) => {
     const { email, otp, newPassword } = req.body;
-    const validation = validatePassword(newPassword);
-    if (!validation.isValid) {
-        return res.status(400).json({ success: false, message: validation.error });
+    if (!isStrongPassword(newPassword)) {
+        return res.status(400).json({ success: false, message: passwordHint });
     }
     if (!await verifyCode(email, otp, newPassword)) {
         return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
@@ -157,7 +155,7 @@ export const googleAuth = async (req: Request, res: Response): Promise<void> => 
             });
         }
 
-        const token = generateToken(user._id.toString(), user.email);
+        const token = generateToken(user._id.toString());
 
         res.status(200).json({
             message: 'Logged in successfully with Google',

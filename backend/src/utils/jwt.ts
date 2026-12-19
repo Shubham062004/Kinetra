@@ -1,14 +1,15 @@
-import { env } from '../config/env';
 import jwt from 'jsonwebtoken';
+import { env } from '../config/env';
 
-const JWT_SECRET = env.JWT_SECRET;
+export function generateToken(id: string) {
+    return jwt.sign({ id }, env.JWT_SECRET, { algorithm: 'HS256', expiresIn: '7d' });
+}
 
-export const generateToken = (id: string, email: string): string => {
-    return jwt.sign({ id, email }, JWT_SECRET, {
-        expiresIn: '7d',
-    });
-};
-
-export const verifyToken = (token: string): any => {
-    return jwt.verify(token, JWT_SECRET);
-};
+export function verifyToken(token: string) {
+    const payload = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'], maxAge: '7d' });
+    if (typeof payload === 'string' || typeof payload.id !== 'string' ||
+        !/^[a-f\d]{24}$/i.test(payload.id) || !payload.exp) {
+        throw new Error('Invalid token');
+    }
+    return { id: payload.id };
+}

@@ -1,3 +1,4 @@
+import { isStrongPassword, passwordHint } from '../../backend/src/shared/password';
 import React, { useRef, useEffect, useState } from 'react';
 import {
     View,
@@ -32,12 +33,7 @@ const { width, height } = Dimensions.get('window');
 const signupSchema = z.object({
   name: z.string().min(2, 'Name is required'),
   email: z.string().min(5, 'Please enter a valid email or phone'),
-  password: z.string()
-    .min(8, 'Password must be at least 8 characters')
-    .regex(/[a-z]/, 'Password must contain one lowercase letter')
-    .regex(/[A-Z]/, 'Password must contain one uppercase letter')
-    .regex(/[0-9]/, 'Password must contain one number')
-    .refine(val => !/(\d)\1/.test(val), 'Password must not contain repeating numbers'),
+  password: z.string().refine(isStrongPassword, passwordHint),
   confirmPassword: z.string(),
   age: z.string().optional(),
   height: z.string().optional(),

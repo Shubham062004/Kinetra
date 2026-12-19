@@ -1,3 +1,4 @@
+import { isStrongPassword, passwordHint } from '../../backend/src/shared/password';
 import { OtpInput, useResetCode } from '../components/OtpInput';
 import React, { useState } from 'react';
 import {
@@ -47,24 +48,8 @@ export default function ResetPasswordScreen() {
             return;
         }
 
-        if (!hasMinLength) {
-            Alert.alert("Error", "Password must be at least 8 characters.");
-            return;
-        }
-        if (!/[a-z]/.test(newPassword)) {
-            Alert.alert("Error", "Password must contain one lowercase letter.");
-            return;
-        }
-        if (!/[A-Z]/.test(newPassword)) {
-            Alert.alert("Error", "Password must contain one uppercase letter.");
-            return;
-        }
-        if (!hasOneNumber) {
-            Alert.alert("Error", "Password must contain one number.");
-            return;
-        }
-        if (/(\d)\1/.test(newPassword)) {
-            Alert.alert("Error", "Password must not contain repeating numbers.");
+        if (!isStrongPassword(newPassword)) {
+            Alert.alert('Password requirements', passwordHint);
             return;
         }
 
@@ -97,7 +82,7 @@ export default function ResetPasswordScreen() {
                 <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
                     <Text style={styles.title}>Reset Password</Text>
                     <Text style={styles.description}>
-                        Create a new secure password for your account
+                        {passwordHint}
                     </Text>
 
                     <View style={styles.card}>

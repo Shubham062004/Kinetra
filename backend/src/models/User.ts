@@ -1,4 +1,5 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
+import { hashPassword } from '../utils/hashPassword';
 import bcrypt from 'bcryptjs';
 
 export interface IUser extends Document {
@@ -60,8 +61,7 @@ UserSchema.pre('save', async function () {
   if (!this.isModified('password') || !this.password) {
       return;
   }
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
+  this.password = await hashPassword(this.password);
 });
 
 // Compare entered password with hashed password

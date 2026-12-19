@@ -1,5 +1,5 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
-import bcrypt from 'bcryptjs';
+import { hashPassword } from '../utils/hashPassword';
 import { env } from '../config/env';
 import User from '../models/User';
 import transporter from '../config/mailer';
@@ -51,7 +51,7 @@ export async function verifyCode(email: string, otp: string, newPassword?: strin
     if (!newPassword) return true;
 
     // Recheck expiry and consume this exact issuance atomically after hashing.
-    const password = await bcrypt.hash(newPassword, 10);
+    const password = await hashPassword(newPassword);
     const result = await User.updateOne({ ...current, otp_expires_at: { $gt: new Date() } }, {
         $set: { password }, $unset: resetFields,
     });
