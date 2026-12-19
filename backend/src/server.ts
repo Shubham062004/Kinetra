@@ -1,9 +1,11 @@
+import { logger } from './utils/logger';
 import { env } from './config/env';
 
 import express, { Express, Request, Response, NextFunction } from 'express';
 import { sanitize } from './middleware/sanitize';
 import { validate, schemas } from './validators';
 import cors from 'cors';
+import compression from 'compression';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import authRoutes from './routes/authRoutes';
@@ -15,13 +17,14 @@ import progressRoutes from './routes/progressRoutes';
 import dietRoutes from './routes/dietRoutes';
 import mongoose from 'mongoose';
 import { fail, send } from './utils/respond';
+import { ServiceError, sendServiceError } from './utils/serviceError';
 import connectDB from './config/db';
 
 const app: Express = express();
 app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
-
 app.use(helmet());
+app.use(compression());
 app.use((req, res, next) => {
     const origin = req.get('Origin');
     if (origin !== undefined && !env.CORS_ORIGINS.includes(origin)) {
@@ -30,11 +33,13 @@ app.use((req, res, next) => {
     }
     next();
 });
-app.use(cors({
-    origin: env.CORS_ORIGINS,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    credentials: true,
-}));
+app.use(
+    cors({
+        origin: env.CORS_ORIGINS,
+        methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+        credentials: true,
+    }),
+);
 app.use(express.json({ limit: '100kb' }));
 app.use(sanitize);
 
@@ -42,7 +47,8 @@ app.get('/health', validate(undefined, schemas.health), async (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (req.query.deep === '1') {
         try {
-            if (mongoose.connection.readyState !== 1 || !mongoose.connection.db) throw new Error('Disconnected');
+            if (mongoose.connection.readyState !== 1 || !mongoose.connection.db)
+                throw new Error('Disconnected');
             await mongoose.connection.db.command({ ping: 1 }, { timeoutMS: 2000 });
         } catch {
             return fail(res, 503, 'DATABASE_UNAVAILABLE', 'Database unavailable');
@@ -55,7 +61,9 @@ app.get('/health', validate(undefined, schemas.health), async (req, res) => {
 const limiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 100, // Limit each IP to 100 requests per windowMs
-    handler: (_req, res) => { fail(res, 429, 'RATE_LIMITED', 'Too many requests. Try again later.'); },
+    handler: (_req, res) => {
+        fail(res, 429, 'RATE_LIMITED', 'Too many requests. Try again later.');
+    },
     standardHeaders: true,
     legacyHeaders: false,
     skip: (req) => req.method === 'OPTIONS', // Skip preflight requests
@@ -77,7 +85,7 @@ app.use('/api/ai', aiRoutes);
 app.use('/api/progress', progressRoutes);
 
 // Root route
-app.get('/', validate(), (req: Request, res: Response) => {
+app.get('/', validate(), (_req: Request, res: Response) => {
     send(res, { status: 'ok' });
 });
 
@@ -85,10 +93,13 @@ app.use((_req, res) => {
     fail(res, 404, 'NOT_FOUND', 'Route not found');
 });
 
-app.use((error: { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
+app.use((error: { status?: number }, _req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) return next(error);
+    if (error instanceof ServiceError) return sendServiceError(res, error);
     const status = error.status && error.status >= 400 && error.status < 500 ? error.status : 500;
-    const message = status === 413 ? 'Request too large' : status === 500 ? 'Server error' : 'Invalid request';
+    const message =
+        status === 413 ? 'Request too large' : status === 500 ? 'Server error' : 'Invalid request';
     return fail(res, status, status === 500 ? 'SERVER_ERROR' : 'INVALID_REQUEST', message);
 });
 
-connectDB().then(() => app.listen(env.PORT, () => console.log('Server ready')));
+connectDB().then(() => app.listen(env.PORT, () => logger.info('Server ready')));

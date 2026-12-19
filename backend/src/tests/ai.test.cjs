@@ -6,14 +6,14 @@ process.env.JWT_SECRET = require('node:crypto').randomUUID();
 process.env.GEMINI_API_KEY = '';
 delete process.env.GEMINI_MODEL;
 
-const { env } = require('../dist/config/env');
-const { schemas } = require('../dist/validators');
-const { coach, trimHistory, safetyReply } = require('../dist/services/aiService');
-const { generateMeals, targetsFor, mealSchema } = require('../dist/services/mealService');
-const { handleAIChat } = require('../dist/controllers/aiController');
-const { generateDietPlan, getDietPlan } = require('../dist/controllers/dietController');
-const User = require('../dist/models/User').default;
-const DietPlan = require('../dist/models/DietPlan').default;
+const { env } = require('../../dist/config/env');
+const { schemas } = require('../../dist/validators');
+const { coach, trimHistory, safetyReply } = require('../../dist/services/aiService');
+const { generateMeals, targetsFor, mealSchema } = require('../../dist/services/mealService');
+const { handleAIChat } = require('../../dist/controllers/aiController');
+const { generateDietPlan, getDietPlan } = require('../../dist/controllers/dietController');
+const User = require('../../dist/models/User').default;
+const DietPlan = require('../../dist/models/DietPlan').default;
 
 const original = global.fetch;
 afterEach(() => { global.fetch = original; env.GEMINI_API_KEY = ''; });

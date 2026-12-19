@@ -1,3 +1,4 @@
+import { logger } from '../src/utils/logger';
 import { connection, disconnect, Types } from 'mongoose';
 import connectDB from '../src/config/db';
 import { getExercise } from '../src/config/exercises';
@@ -15,13 +16,31 @@ interface LegacySession {
 }
 
 const aliases: Record<string, string> = {
-    pushup: 'pushup', pushups: 'pushup', squat: 'squats', squats: 'squats',
-    backsquat: 'squats', backsquats: 'squats', bodyweightsquat: 'squats', bodyweightsquats: 'squats',
-    bicepcurl: 'bicepcurl', bicepcurls: 'bicepcurl', shoulderpress: 'shoulderpress',
-    bentoverrow: 'bentoverrow', bentoverrows: 'bentoverrow', lateralraise: 'lateralraise',
-    lateralraises: 'lateralraise', bandsquat: 'bandsquat', bandsquats: 'bandsquat',
-    deadlift: 'deadlift', deadlifts: 'deadlift', lunge: 'lunges', lunges: 'lunges',
-    crunch: 'crunches', crunches: 'crunches', plank: 'planks', planks: 'planks',
+    pushup: 'pushup',
+    pushups: 'pushup',
+    squat: 'squats',
+    squats: 'squats',
+    backsquat: 'squats',
+    backsquats: 'squats',
+    bodyweightsquat: 'squats',
+    bodyweightsquats: 'squats',
+    bicepcurl: 'bicepcurl',
+    bicepcurls: 'bicepcurl',
+    shoulderpress: 'shoulderpress',
+    bentoverrow: 'bentoverrow',
+    bentoverrows: 'bentoverrow',
+    lateralraise: 'lateralraise',
+    lateralraises: 'lateralraise',
+    bandsquat: 'bandsquat',
+    bandsquats: 'bandsquat',
+    deadlift: 'deadlift',
+    deadlifts: 'deadlift',
+    lunge: 'lunges',
+    lunges: 'lunges',
+    crunch: 'crunches',
+    crunches: 'crunches',
+    plank: 'planks',
+    planks: 'planks',
 };
 
 async function migrate() {
@@ -46,26 +65,42 @@ async function migrate() {
         // Legacy manual completions stamped 100 regardless of measured form.
         // A perfect historical score cannot be distinguished reliably from that placeholder.
         const form = row.formAccuracy;
-        const formScore = exercise?.aiTracked && typeof form === 'number' && form >= 0 && form < 100 ? form : null;
-        await sessions.updateOne({ _id: row._id, durationSeconds: { $exists: false } }, {
-            $set: {
-                exerciseId: exercise?.id ?? null, durationSeconds, formScore,
-                calories: exercise ? estimateCalories(exercise.met, durationSeconds, user?.weight) : null,
+        const formScore =
+            exercise?.aiTracked && typeof form === 'number' && form >= 0 && form < 100 ? form : null;
+        await sessions.updateOne(
+            { _id: row._id, durationSeconds: { $exists: false } },
+            {
+                $set: {
+                    exerciseId: exercise?.id ?? null,
+                    durationSeconds,
+                    formScore,
+                    calories: exercise ? estimateCalories(exercise.met, durationSeconds, user?.weight) : null,
+                },
+                $unset: { exerciseName: '', duration: '', caloriesBurned: '', formAccuracy: '' },
             },
-            $unset: { exerciseName: '', duration: '', caloriesBurned: '', formAccuracy: '' },
-        });
+        );
     }
     if (apply) {
         for await (const user of User.find().select('_id').lean().cursor()) await rebuildStats(user._id);
-        await User.collection.updateMany({ 'preferences.darkMode': { $exists: true } }, {
-            $unset: { 'preferences.darkMode': '' },
-        });
+        await User.collection.updateMany(
+            { 'preferences.darkMode': { $exists: true } },
+            {
+                $unset: { 'preferences.darkMode': '' },
+            },
+        );
     }
-    console.log({ mode: apply ? 'applied' : 'dry run', count, unknown, invalid });
+    logger.info('Workout migration complete', {
+        mode: apply ? 'applied' : 'dry run',
+        count,
+        unknown,
+        invalid,
+    });
     if (invalid) process.exitCode = 1;
 }
 
-migrate().catch(() => {
-    console.error('Workout migration failed');
-    process.exitCode = 1;
-}).finally(() => disconnect());
+migrate()
+    .catch(() => {
+        logger.error('Workout migration failed');
+        process.exitCode = 1;
+    })
+    .finally(() => disconnect());

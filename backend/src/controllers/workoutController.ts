@@ -1,8 +1,7 @@
-import { exerciseCatalog } from '../config/exercises';
 import { Response } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { fail, send } from '../utils/respond';
-import { getActivity, getHistory, saveMLSession } from '../services/workoutService';
+import { getActivity, getHistory, listExercisePage, saveMLSession } from '../services/workoutService';
 
 export async function saveSession(req: AuthRequest, res: Response) {
     const session = await saveMLSession(req.user!.id, req.body);
@@ -11,7 +10,10 @@ export async function saveSession(req: AuthRequest, res: Response) {
 }
 
 export async function history(req: AuthRequest, res: Response) {
-    return send(res, await getHistory(req.user!.id, Number(req.query.limit ?? 20), req.query.cursor as string | undefined));
+    return send(
+        res,
+        await getHistory(req.user!.id, Number(req.query.limit ?? 20), req.query.cursor as string | undefined),
+    );
 }
 
 export async function activity(req: AuthRequest, res: Response) {
@@ -19,6 +21,12 @@ export async function activity(req: AuthRequest, res: Response) {
 }
 
 export function listExercises(req: AuthRequest, res: Response) {
-    const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
-    return send(res, exerciseCatalog.filter(exercise => exercise.name.toLowerCase().includes(search)));
+    return send(
+        res,
+        listExercisePage(
+            req.query.search as string | undefined,
+            Number(req.query.offset ?? 0),
+            Number(req.query.limit ?? 50),
+        ),
+    );
 }
