@@ -1,14 +1,12 @@
-import { validate, schemas } from '../validators';
-import express from 'express';
-import { handleAIChat, handleGenerateDiet } from '../controllers/aiController';
+import { Router } from 'express';
+import { handleAIChat } from '../controllers/aiController';
+import { generateDietPlan } from '../controllers/dietController';
 import { protect } from '../middleware/authMiddleware';
-
 import { aiLimits } from '../middleware/rateLimiters';
+import { schemas, validate } from '../validators';
 
-const router = express.Router();
+const router = Router();
 router.use(protect, ...aiLimits);
-
 router.post('/chat', validate(schemas.chat), handleAIChat);
-router.post('/diet/generate', validate(schemas.diet), handleGenerateDiet);
-
+router.post('/diet/generate', validate(), generateDietPlan);
 export default router;

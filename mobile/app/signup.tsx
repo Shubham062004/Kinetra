@@ -104,7 +104,7 @@ export default function SignUpScreen() {
         try {
             await register(payload);
         } catch (error: any) {
-            Alert.alert("Signup Failed", error?.response?.data?.message || "Something went wrong");
+            Alert.alert("Signup Failed", error?.message || "Something went wrong");
         }
     };
 

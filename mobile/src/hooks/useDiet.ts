@@ -1,34 +1,11 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dietService } from '../services/dietService';
 
-export const useDiet = () => {
-    const queryClient = useQueryClient();
-
-    const dietQuery = useQuery({
-        queryKey: ['dietPlan'],
-        queryFn: dietService.getDietPlan,
-    });
-
-    const generateMutation = useMutation({
-        mutationFn: dietService.generateDietPlan,
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['dietPlan'] });
-        },
-    });
-
-    const updatePrefsMutation = useMutation({
-        mutationFn: dietService.updatePreferences,
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['dietPlan'] });
-        },
-    });
-
-    return {
-        diet: dietQuery.data,
-        isLoading: dietQuery.isLoading,
-        generatePlan: generateMutation.mutate,
-        isGenerating: generateMutation.isPending,
-        updatePreferences: updatePrefsMutation.mutate,
-        isUpdating: updatePrefsMutation.isPending,
-    };
-};
+export function useDiet() {
+  const cache = useQueryClient();
+  const refresh = () => cache.invalidateQueries({ queryKey: ['diet'] });
+  const diet = useQuery({ queryKey: ['diet'], queryFn: dietService.get });
+  const generate = useMutation({ mutationFn: dietService.generate, onSuccess: refresh });
+  const save = useMutation({ mutationFn: dietService.savePreferences, onSuccess: refresh });
+  return { diet, generate, save };
+}

@@ -21,20 +21,13 @@ export const generateChatResponse = async (message: string) => {
   return response.text();
 };
 
-export const generateDietPlanBody = async (userData: any) => {
-  const { age, weight, height, goal, preference } = userData;
-  const prompt = `Generate a personalized daily diet plan for a user:
-  Age: ${age}, Weight: ${weight}kg, Height: ${height}cm, Goal: ${goal}, Preference: ${preference}.
-  Return ONLY a structured JSON object:
-  {
-    "macros": {"calories": 1800, "protein": 150, "carbs": 200, "fats": 60},
-    "breakfast": {"meal": "...", "protein": 20},
-    "lunch": {"meal": "...", "protein": 30},
-    "dinner": {"meal": "...", "protein": 35},
-    "snacks": {"meal": "...", "protein": 10}
-  }`;
-
-  const result = await model.generateContent(prompt);
-  const response = await result.response;
-  return response.text();
+export const generateDietPlanBody = async (profile: {
+  age: number; weight: number; height: number; goal: string;
+  preferences: import('../shared/data').DietPreferences;
+}) => {
+  const prompt = 'Suggest a daily meal plan based on this profile and preferences, including allergies: '
+    + JSON.stringify(profile)
+    + '. Return JSON only. Include calories, protein, carbs and fats as numbers, and a meals array '
+    + 'with name, description, calories and protein for each meal.';
+  return (await model.generateContent(prompt)).response.text();
 };

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MaterialIcons, Feather } from '@expo/vector-icons';
-import axiosClient from '../src/api/axiosClient';
+import { authService } from '../src/services/authService';
 
 export default function ForgotPasswordScreen() {
     const router = useRouter();
@@ -27,16 +27,15 @@ export default function ForgotPasswordScreen() {
 
         setIsLoading(true);
         try {
-            const response = await axiosClient.post('/auth/forgot-password', { email });
-            Alert.alert("Success", response.data.message, [
+            const response = await authService.forgot(email);
+            Alert.alert("Success", response.message, [
                 {
                     text: "OK",
                     onPress: () => router.push({ pathname: '/verify-otp', params: { email } })
                 }
             ]);
         } catch (error: any) {
-            console.error(error);
-            Alert.alert("Error", error.response?.data?.message || "Could not connect to the server.");
+            Alert.alert("Error", error.message || "Could not connect to the server.");
         } finally {
             setIsLoading(false);
         }

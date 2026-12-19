@@ -1,16 +1,9 @@
-import axiosClient from '../api/axiosClient';
+import { request } from './api';
+import { diet, dietPlan, dietPreferences } from './contracts';
+import { DietPreferences } from '../types/apiTypes';
 
 export const dietService = {
-  getDietPlan: async () => {
-    const response = await axiosClient.get('diet');
-    return response.data;
-  },
-  generateDietPlan: async () => {
-    const response = await axiosClient.post('diet/generate');
-    return response.data;
-  },
-  updatePreferences: async (preferences: any) => {
-    const response = await axiosClient.put('diet/preferences', preferences);
-    return response.data;
-  }
+  get: () => request(diet, { url: 'diet' }),
+  generate: () => request(dietPlan, { url: 'ai/diet/generate', method: 'POST' }),
+  savePreferences: (data: DietPreferences) => request(dietPreferences, { url: 'diet/preferences', method: 'PUT', data, idempotent: true }),
 };

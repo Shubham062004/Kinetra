@@ -22,8 +22,7 @@ const loginSchema = z.object({
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 function failureMessage(error: unknown, fallback: string) {
-  const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
-  return typeof message === 'string' && message ? message : fallback;
+  return error instanceof Error ? error.message : fallback;
 }
 
 export default function LoginScreen() {

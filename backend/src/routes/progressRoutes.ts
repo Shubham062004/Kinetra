@@ -1,11 +1,8 @@
-import { validate } from '../validators';
-import express from 'express';
-import { getWeeklyProgress, getCaloriesBurned } from '../controllers/progressController';
+import { Router } from 'express';
+import { getWeeklyProgress } from '../controllers/progressController';
 import { protect } from '../middleware/authMiddleware';
+import { validate, schemas } from '../validators';
 
-const router = express.Router();
-
-router.get('/weekly', protect, validate(), getWeeklyProgress);
-router.get('/calories', protect, validate(), getCaloriesBurned);
-
+const router = Router();
+router.get('/weekly', protect, validate(undefined, schemas.activity), getWeeklyProgress);
 export default router;

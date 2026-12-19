@@ -3,58 +3,61 @@ import { View, Text, FlatList, TouchableOpacity, TextInput, KeyboardAvoidingView
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { aiService } from '../../src/services/aiService';
+import { z } from 'zod';
+import { FormError } from '../../components/DataScreen';
+import { storage } from '../../src/utils/storage';
 import { useAuthStore } from '../../src/store/authStore';
 
-interface Message {
-    id: string;
-    role: 'user' | 'ai';
-    content: string | any;
-    isStructured?: boolean;
-}
+const workoutPlan = z.array(z.object({ exercise: z.string(), sets: z.number(), reps: z.number() }));
+const mealPlan = z.array(z.object({ meal: z.string(), calories: z.number() }));
+const messageSchema = z.object({
+    id: z.string(), role: z.enum(['user', 'ai']),
+    content: z.union([
+        z.string(),
+        z.object({ type: z.literal('workout_plan'), plan: workoutPlan }),
+        z.object({ type: z.literal('diet_plan'), plan: mealPlan }),
+    ]),
+});
+type Message = z.infer<typeof messageSchema>;
 
 export default function AIChatbotScreen() {
-    const { user } = useAuthStore();
-    const [messages, setMessages] = useState<Message[]>([
-        { id: '1', role: 'ai', content: "Hello! I'm your AstraFit AI Coach. How can I help you reach your goals today?" }
-    ]);
+    const userId = useAuthStore(state => state.user?.id);
+    return userId ? <AccountChat key={userId} userId={userId} /> : null;
+}
+
+function AccountChat({ userId }: { userId: string }) {
+    const key = 'ai_chat_history_' + userId;
+    const [messages, setMessages] = useState<Message[]>([]);
+    const [error, setError] = useState<unknown>();
+    const [loaded, setLoaded] = useState(false);
     const [inputText, setInputText] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const flatListRef = useRef<FlatList>(null);
 
-    // Load chat history on mount
     useEffect(() => {
-        const loadHistory = async () => {
-            try {
-                const { storage } = require('../../src/utils/storage');
-                const savedStr = await storage.getItem('ai_chat_history');
-                if (savedStr) {
-                    const parsed = JSON.parse(savedStr);
-                    if (parsed && parsed.length > 0) {
-                        setMessages(parsed);
-                    }
-                }
-            } catch (e) {
-                console.error('Failed to load chat history', e);
+        let active = true;
+        storage.getItem(key).then(value => {
+            if (!active) return;
+            if (value) {
+                const parsed = z.array(messageSchema).safeParse(JSON.parse(value));
+                if (parsed.success) setMessages(parsed.data);
             }
-        };
-        loadHistory();
-    }, []);
+        }).catch(() => {
+            if (active) setError(new Error('Could not read saved chat history.'));
+        }).finally(() => {
+            if (active) setLoaded(true);
+        });
+        return () => { active = false; };
+    }, [key]);
 
-    // Save chat history whenever messages change
     useEffect(() => {
-        const saveHistory = async () => {
-            try {
-                const { storage } = require('../../src/utils/storage');
-                await storage.setItem('ai_chat_history', JSON.stringify(messages));
-            } catch (e) {
-                console.error('Failed to save chat history', e);
-            }
-        };
-        saveHistory();
-    }, [messages]);
+        if (!loaded || messages.length === 0) return;
+        void storage.setItem(key, JSON.stringify(messages)).catch(() => {});
+    }, [key, loaded, messages]);
 
     const handleSend = async () => {
-        if (!inputText.trim() || isLoading) return;
+        if (!loaded || !inputText.trim() || isLoading) return;
+        setError(undefined);
 
         const userMsg = inputText.trim();
         const newMessage: Message = { id: Date.now().toString(), role: 'user', content: userMsg };
@@ -67,36 +70,19 @@ export default function AIChatbotScreen() {
             const data = await aiService.chat(userMsg);
             
             // Handle new combined response format
-            const aiMessage: Message = { 
-                id: (Date.now() + 1).toString(),
-                role: 'ai', 
-                content: data.message,
-                isStructured: data.workoutPlan?.length > 0 || data.dietPlan?.length > 0
-            };
-
-            setMessages(prev => [...prev, aiMessage]);
-
-            if (data.workoutPlan?.length > 0) {
-                setMessages(prev => [...prev, {
-                    id: (Date.now() + 2).toString(),
-                    role: 'ai',
-                    content: { type: 'workout_plan', plan: data.workoutPlan },
-                    isStructured: true
-                }]);
-            }
-            
-            if (data.dietPlan?.length > 0) {
-                 setMessages(prev => [...prev, {
-                    id: (Date.now() + 3).toString(),
-                    role: 'ai',
-                    content: { type: 'diet_plan', plan: data.dietPlan },
-                    isStructured: true
-                }]);
-            }
-
-        } catch (error) {
-            console.error('[AI Chatbot Error]:', error);
-            setMessages(prev => [...prev, { id: 'err-' + Date.now().toString(), role: 'ai', content: "Sorry, I'm having trouble connecting right now." }]);
+            const now = Date.now();
+            const replies: Message[] = [];
+            if (data.message) replies.push({ id: 'ai-' + now, role: 'ai', content: data.message });
+            if (data.workoutPlan.length) replies.push({
+                id: 'workout-' + now, role: 'ai', content: { type: 'workout_plan', plan: data.workoutPlan },
+            });
+            if (data.dietPlan.length) replies.push({
+                id: 'diet-' + now, role: 'ai', content: { type: 'diet_plan', plan: data.dietPlan },
+            });
+            if (!replies.length) throw new Error('The coach returned an empty reply.');
+            setMessages(previous => [...previous, ...replies]);
+        } catch (failure) {
+            setError(failure);
         } finally {
             setIsLoading(false);
         }
@@ -127,31 +113,28 @@ export default function AIChatbotScreen() {
                 {typeof item.content === 'string' ? (
                     <Text className="text-sm text-white leading-relaxed">{item.content}</Text>
                 ) : (
-                    item.isStructured && item.content.type === 'workout_plan' ? (
+                    item.content.type === 'workout_plan' ? (
                         renderWorkoutPlan(item.content.plan)
                     ) : (
-                        <Text className="text-sm text-white">{JSON.stringify(item.content)}</Text>
+                        item.content.plan.map((meal, index) => <Text key={index} className="text-white">{meal.meal} · {meal.calories} kcal</Text>)
                     )
                 )}
             </View>
         </View>
     );
 
-    const renderWorkoutPlan = (plan: any) => (
+    const renderWorkoutPlan = (plan: z.infer<typeof workoutPlan>) => (
         <View className="w-full bg-black/40 rounded-xl overflow-hidden mt-2 border border-white/10">
             <View className="bg-white/5 p-3 border-b border-white/5">
                 <Text className="font-bold text-xs text-primary uppercase tracking-widest">Recommended Workout</Text>
             </View>
             <View className="p-3">
-                {plan.map((item: any, i: number) => (
+                {plan.map((item, i) => (
                     <View key={i} className="flex-row justify-between items-center mb-2">
                         <Text className="text-xs text-white/70">{item.exercise}</Text>
-                        <Text className="text-xs font-bold text-primary">{item.sets} x {item.reps || item.duration}</Text>
+                        <Text className="text-xs font-bold text-primary">{item.sets} x {item.reps}</Text>
                     </View>
                 ))}
-                <TouchableOpacity className="w-full py-2 bg-primary rounded-lg items-center mt-3 shadow-lg shadow-primary/20">
-                    <Text className="text-xs font-bold text-black uppercase">START WORKOUT</Text>
-                </TouchableOpacity>
             </View>
         </View>
     );
@@ -196,6 +179,7 @@ export default function AIChatbotScreen() {
                 />
 
                 <View className="p-4 bg-black border-t border-white/5">
+                    <FormError error={error} />
                     <View className="flex-row items-center bg-slate-900 rounded-2xl px-4 py-2 border border-white/5">
                         <TextInput 
                             className="flex-1 text-white text-sm h-10"
@@ -210,7 +194,7 @@ export default function AIChatbotScreen() {
                             onPress={handleSend}
                             className="w-10 h-10 rounded-xl items-center justify-center"
                             style={inputText.trim() ? { backgroundColor: '#0df20d', shadowColor: '#0df20d', shadowOffset: {width: 0, height: 4}, shadowOpacity: 0.2, shadowRadius: 10, elevation: 5 } : { backgroundColor: '#1e293b' }}
-                            disabled={!inputText.trim() || isLoading}
+                            disabled={!loaded || !inputText.trim() || isLoading}
                         >
                             <MaterialIcons name="send" size={18} color={inputText.trim() ? "black" : "#475569"} />
                         </TouchableOpacity>

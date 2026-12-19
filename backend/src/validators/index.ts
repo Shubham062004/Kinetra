@@ -1,5 +1,6 @@
 import { RequestHandler } from 'express';
 import { z } from 'zod';
+import { fail } from '../utils/respond';
 
 const empty = z.strictObject({});
 const text = z.string().trim().min(1).max(150);
@@ -25,16 +26,17 @@ export const schemas = {
     reset: z.strictObject({ email, otp, newPassword: password }),
     google: z.strictObject({ idToken: z.string().min(1).max(8192) }),
     chat: z.strictObject({ message: z.string().trim().min(1).max(4000) }),
-    diet: z.strictObject({ ...measurements, goal: text, preference: text }),
-    preferences: z.strictObject({ dietType: text, intermittentFasting: z.boolean() }).partial().refine(nonEmpty),
-    profile: z.strictObject({ name: text, ...measurements, fitness_goal: text }).partial().refine(nonEmpty),
-    settings: z.strictObject({ darkMode: z.boolean(), notifications: z.boolean() }).partial().refine(nonEmpty),
-    search: z.strictObject({ search: z.string().max(150).optional() }),
-    start: z.strictObject({ workoutId: text }),
-    complete: z.strictObject({ workoutId: text.optional(), duration: nonNegative, reps, calories: nonNegative }),
+    preferences: z.strictObject({ dietType: text.optional(), allergies: z.array(text).max(30), intermittentFasting: z.boolean() }),
+    profile: z.strictObject({ name: text, ...measurements, primaryGoal: text, weeklyCommitment: z.number().int().min(1).max(7) }).partial().refine(nonEmpty),
+    settings: z.strictObject({ notifications: z.boolean() }),
+    catalog: z.strictObject({ search: z.string().max(150).optional() }),
+    health: z.strictObject({ deep: z.literal('1').optional() }),
+    history: z.strictObject({ limit: z.coerce.number().int().min(1).max(100).optional(), cursor: z.string().regex(/^[a-f0-9]{24}$/i).optional() }),
+    activity: z.strictObject({ offset: z.coerce.number().int().min(-720).max(840).optional() }),
     session: z.strictObject({
-        exerciseName: text, totalReps: reps, duration: nonNegative,
-        caloriesBurned: nonNegative, formAccuracy: z.number().min(0).max(100),
+        exerciseId: text, requestId: z.uuid(), totalReps: reps,
+        durationSeconds: z.number().int().positive().max(86_400),
+        formScore: z.number().min(0).max(100).nullable(),
     }),
 };
 
@@ -44,7 +46,7 @@ export function validate(body: z.ZodType = empty, query: z.ZodType = empty): Req
         const result = schema.safeParse({ body: req.body ?? {}, query: req.query, params: req.params });
         if (!result.success) {
             const field = result.error.issues[0].path.slice(0, 2).join('.');
-            res.status(400).json({ success: false, message: 'Invalid ' + field });
+            fail(res, 400, 'INVALID_REQUEST', 'Invalid ' + field);
             return;
         }
         req.body = result.data.body;

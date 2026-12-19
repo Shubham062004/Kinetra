@@ -1,3 +1,4 @@
+import { fail, send } from '../utils/respond';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { hashPassword } from '../utils/hashPassword';
 import { randomBytes } from 'node:crypto';
@@ -5,6 +6,7 @@ import { env } from '../config/env';
 import { Request, Response } from 'express';
 import { OAuth2Client } from 'google-auth-library';
 import User from '../models/User';
+import { profile } from './userController';
 import { findUserByEmail, createUser, resolveEmail } from '../services/authService';
 import { requestReset, verifyCode, resetFields } from '../services/otpService';
 import { generateToken } from '../utils/jwt';
@@ -15,18 +17,18 @@ export const register = async (req: Request, res: Response): Promise<void> => {
         const { name, email, password, age, height, weight, goal } = req.body;
 
         if (!name || !email || !password) {
-             res.status(400).json({ success: false, message: 'Name, email, and password are required' });
+             fail(res, 400, 'INVALID_REQUEST', 'Name, email, and password are required');
              return;
         }
 
         if (!isStrongPassword(password)) {
-            res.status(400).json({ success: false, message: passwordHint });
+            fail(res, 400, 'INVALID_REQUEST', passwordHint);
             return;
         }
 
         const existingUser = await findUserByEmail(email);
         if (existingUser) {
-            res.status(400).json({ success: false, message: 'User already exists' });
+            fail(res, 400, 'INVALID_REQUEST', 'User already exists');
             return;
         }
 
@@ -42,21 +44,9 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 
         const token = generateToken(user._id.toString());
 
-        res.status(201).json({
-            message: 'User registered successfully',
-            user: {
-                id: user._id,
-                name: user.name,
-                email: user.email,
-                age: user.age,
-                height: user.height,
-                weight: user.weight,
-                fitness_goal: user.fitness_goal,
-            },
-            token
-        });
+        send(res, { user: profile(user), token }, 201);
     } catch {
-        res.status(500).json({ success: false, message: 'Server error' });
+        fail(res, 500, 'SERVER_ERROR', 'Server error');
     }
 };
 
@@ -65,60 +55,52 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         const { email, password } = req.body;
 
         if (!email || !password) {
-            res.status(400).json({ success: false, message: 'Email and password are required' });
+            fail(res, 400, 'INVALID_REQUEST', 'Email and password are required');
             return;
         }
 
         const user = await User.findOne({ email: await resolveEmail(email) }).select('+password');
         if (!user) {
-            res.status(401).json({ success: false, message: 'Invalid email or password' });
+            fail(res, 401, 'UNAUTHORIZED', 'Invalid email or password');
             return;
         }
 
         const isMatch = await user.matchPassword(password);
         if (!isMatch) {
-            res.status(401).json({ success: false, message: 'Invalid email or password' });
+            fail(res, 401, 'UNAUTHORIZED', 'Invalid email or password');
             return;
         }
 
         const token = generateToken(user._id.toString());
 
-        res.status(200).json({
-            message: 'Logged in successfully',
-            user: {
-                id: user._id,
-                name: user.name,
-                email: user.email,
-            },
-            token
-        });
+        send(res, { user: profile(user), token });
     } catch {
-        res.status(500).json({ success: false, message: 'Server error' });
+        fail(res, 500, 'SERVER_ERROR', 'Server error');
     }
 };
 
 export const forgotPassword = async (req: Request, res: Response) => {
     await requestReset(await resolveEmail(req.body.email));
-    res.json({ message: 'If the account exists, a code will be sent.' });
+    send(res, { message: 'If the account exists, a code will be sent.' });
 };
 
 export const verifyOtp = async (req: Request, res: Response) => {
     const { email, otp } = req.body;
     if (!await verifyCode(await resolveEmail(email), otp)) {
-        return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
+        return fail(res, 400, 'INVALID_REQUEST', 'Invalid or expired OTP');
     }
-    res.json({ message: 'OTP verified successfully' });
+    send(res, { message: 'OTP verified successfully' });
 };
 
 export const resetPassword = async (req: Request, res: Response) => {
     const { email, otp, newPassword } = req.body;
     if (!isStrongPassword(newPassword)) {
-        return res.status(400).json({ success: false, message: passwordHint });
+        return fail(res, 400, 'INVALID_REQUEST', passwordHint);
     }
     if (!await verifyCode(await resolveEmail(email), otp, newPassword)) {
-        return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
+        return fail(res, 400, 'INVALID_REQUEST', 'Invalid or expired OTP');
     }
-    res.json({ message: 'Password updated successfully' });
+    send(res, { message: 'Password updated successfully' });
 };
 
 const client = new OAuth2Client();
@@ -127,7 +109,7 @@ const audiences = env.GOOGLE_CLIENT_IDS.length ? env.GOOGLE_CLIENT_IDS :
 
 export const googleAuth = async (req: Request, res: Response) => {
     if (!audiences.length) {
-        return res.status(503).json({ success: false, message: 'Google login unavailable' });
+        return fail(res, 503, 'UNAVAILABLE', 'Google login unavailable');
     }
     const ticket = await client.verifyIdToken({
         idToken: req.body.idToken,
@@ -135,7 +117,7 @@ export const googleAuth = async (req: Request, res: Response) => {
     }).catch(() => null);
     const payload = ticket?.getPayload();
     if (!payload?.email || !payload.email_verified) {
-        return res.status(401).json({ success: false, message: 'Invalid Google token' });
+        return fail(res, 401, 'UNAUTHORIZED', 'Invalid Google token');
     }
     const email = payload.email.trim().toLowerCase();
     const user = await findUserByEmail(email) ?? await createUser({
@@ -143,39 +125,36 @@ export const googleAuth = async (req: Request, res: Response) => {
         email,
         password: randomBytes(32).toString('hex'),
     });
-    res.json({
-        user: { id: user._id, name: user.name, email: user.email },
-        token: generateToken(user._id.toString()),
-    });
+    return send(res, { user: profile(user), token: generateToken(user._id.toString()) });
 };
 
 export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const user = await User.findById(req.user!.id);
         if (!user) {
-            res.status(404).json({ success: false, message: 'User not found' });
+            fail(res, 404, 'NOT_FOUND', 'User not found');
             return;
         }
-        res.status(200).json({ user });
+        send(res, profile(user));
     } catch {
-        res.status(500).json({ success: false, message: 'Server error' });
+        fail(res, 500, 'SERVER_ERROR', 'Server error');
     }
 };
 
 export async function changePassword(req: AuthRequest, res: Response) {
     const { currentPassword, newPassword } = req.body;
     if (!isStrongPassword(newPassword)) {
-        return res.status(400).json({ success: false, message: passwordHint });
+        return fail(res, 400, 'INVALID_REQUEST', passwordHint);
     }
     const user = await User.findById(req.user!.id).select('_id +password');
     if (!user?.password || !await user.matchPassword(currentPassword)) {
-        return res.status(403).json({ success: false, message: 'Incorrect current password' });
+        return fail(res, 403, 'FORBIDDEN', 'Incorrect current password');
     }
     const result = await User.updateOne({ _id: user._id, password: user.password }, {
         $set: { password: await hashPassword(newPassword) }, $unset: resetFields,
     });
     if (!result.modifiedCount) {
-        return res.status(409).json({ success: false, message: 'Password changed. Try again.' });
+        return fail(res, 409, 'CONFLICT', 'Password changed. Try again.');
     }
-    res.json({ message: 'Password updated successfully' });
+    send(res, { message: 'Password updated successfully' });
 }

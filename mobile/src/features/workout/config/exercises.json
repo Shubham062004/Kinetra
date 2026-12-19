@@ -1,0 +1,112 @@
+[
+  {
+    "id": "pushup",
+    "name": "Pushups",
+    "category": "bodyweight",
+    "difficulty": "Beginner",
+    "minutes": 5,
+    "aiTracked": true,
+    "ready": true,
+    "met": 3.8
+  },
+  {
+    "id": "squats",
+    "name": "Back Squats",
+    "category": "bodyweight",
+    "difficulty": "Beginner",
+    "minutes": 8,
+    "aiTracked": true,
+    "ready": true,
+    "met": 5
+  },
+  {
+    "id": "bicepcurl",
+    "name": "Bicep Curls",
+    "category": "resistance",
+    "difficulty": "Beginner",
+    "minutes": 5,
+    "aiTracked": true,
+    "ready": true,
+    "met": 3.5
+  },
+  {
+    "id": "shoulderpress",
+    "name": "Shoulder Press",
+    "category": "resistance",
+    "difficulty": "Intermediate",
+    "minutes": 6,
+    "aiTracked": true,
+    "ready": true,
+    "met": 3.5
+  },
+  {
+    "id": "bentoverrow",
+    "name": "Bent Over Row",
+    "category": "resistance",
+    "difficulty": "Intermediate",
+    "minutes": 6,
+    "aiTracked": true,
+    "ready": true,
+    "met": 3.5
+  },
+  {
+    "id": "lateralraise",
+    "name": "Lateral Raise",
+    "category": "resistance",
+    "difficulty": "Beginner",
+    "minutes": 5,
+    "aiTracked": true,
+    "ready": true,
+    "met": 3.5
+  },
+  {
+    "id": "bandsquat",
+    "name": "Band Squat",
+    "category": "resistance",
+    "difficulty": "Intermediate",
+    "minutes": 8,
+    "aiTracked": true,
+    "ready": true,
+    "met": 5
+  },
+  {
+    "id": "deadlift",
+    "name": "Deadlift",
+    "category": "weights",
+    "difficulty": "Advanced",
+    "minutes": 10,
+    "aiTracked": false,
+    "ready": false,
+    "met": 5
+  },
+  {
+    "id": "lunges",
+    "name": "Lunges",
+    "category": "bodyweight",
+    "difficulty": "Beginner",
+    "minutes": 6,
+    "aiTracked": false,
+    "ready": false,
+    "met": 3.8
+  },
+  {
+    "id": "crunches",
+    "name": "Crunches",
+    "category": "bodyweight",
+    "difficulty": "Beginner",
+    "minutes": 5,
+    "aiTracked": false,
+    "ready": false,
+    "met": 3.8
+  },
+  {
+    "id": "planks",
+    "name": "Planks",
+    "category": "bodyweight",
+    "difficulty": "Beginner",
+    "minutes": 5,
+    "aiTracked": false,
+    "ready": false,
+    "met": 2.8
+  }
+]

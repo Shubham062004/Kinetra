@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
+import { minutes } from '../components/DataScreen';
 
 export default function WorkoutSummaryScreen() {
   const router = useRouter();
@@ -12,8 +12,8 @@ export default function WorkoutSummaryScreen() {
   const exerciseName = (params.exerciseName as string) || "Workout";
   const totalReps = (params.totalReps as string) || "0";
   const duration = (params.duration as string) || "0";
-  const caloriesBurned = (params.caloriesBurned as string) || "0";
-  const formAccuracy = (params.formAccuracy as string) || "0";
+  const caloriesBurned = (params.caloriesBurned as string) || "No data yet";
+  const formAccuracy = params.formAccuracy ? params.formAccuracy + "%" : "No data yet";
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#0a0f0a" }}>
@@ -28,16 +28,9 @@ export default function WorkoutSummaryScreen() {
 
         <View className="flex-row flex-wrap gap-4 mb-10">
             <SummaryCard icon="fitness-center" label="Total Reps" value={totalReps} color="#0df20d" />
-            <SummaryCard icon="timer" label="Duration" value={`${duration}s`} color="#0ea5e9" />
+            <SummaryCard icon="timer" label="Duration" value={minutes(Number(duration)) + " min"} color="#0ea5e9" />
             <SummaryCard icon="local-fire-department" label="Calories" value={caloriesBurned} color="#f97316" />
-            <SummaryCard icon="bolt" label="Avg Accuracy" value={`${formAccuracy}%`} color="#fbbf24" />
-        </View>
-
-        <View className="bg-white/5 border border-white/10 p-6 rounded-3xl mb-10">
-            <Text className="text-white font-bold mb-4">Coach Insights</Text>
-            <Text className="text-gray-400 text-sm leading-relaxed">
-                You maintained a consistency of {formAccuracy}%. Your power output was highest during the second half of the session. Keep focusing on your eccentric phase for better muscle growth.
-            </Text>
+            <SummaryCard icon="bolt" label="Avg Accuracy" value={formAccuracy} color="#fbbf24" />
         </View>
 
         <TouchableOpacity 

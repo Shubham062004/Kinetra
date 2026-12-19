@@ -10,13 +10,15 @@ import {
   Animated,
   PanResponder,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useMutation } from '@tanstack/react-query';
-import axiosClient from '../src/api/axiosClient';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { randomUUID } from 'expo-crypto';
+import { workoutService, type SessionInput } from '../src/services/workoutService';
 import SkeletonOverlay from '../src/components/SkeletonOverlay';
 import PoseDetectionView from '../src/components/PoseDetectionView';
 import { analyzeExercise } from '../src/features/workout/ml/exerciseEngine';
@@ -31,9 +33,12 @@ const CAPTURE_INTERVAL_MS = 500;
 export default function WorkoutScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
-  const exerciseKey = (params.exercise as string) || 'squats';
+  const exerciseKey = typeof params.exercise === 'string' ? params.exercise : '';
   const exercise = getExerciseById(exerciseKey);
 
+  const queryClient = useQueryClient();
+  const sessionInput = useRef<SessionInput | null>(null);
+  const score = useRef({ sum: 0, count: 0 });
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<any>(null);
   const mlViewRef = useRef<any>(null);
@@ -147,10 +152,11 @@ export default function WorkoutScreen() {
       return;
     }
 
+    if (!exercise?.ready) return;
     const currentState = exerciseStateRef.current;
     
     // Process exercise using dynamic engine
-    const result = analyzeExercise(exercise?.id || 'squats', kps, currentState);
+    const result = analyzeExercise(exercise.id, kps, currentState);
 
     // Update state ref
     exerciseStateRef.current = {
@@ -160,6 +166,11 @@ export default function WorkoutScreen() {
        prevScore: (result as any).prevScore !== undefined ? (result as any).prevScore : currentState.prevScore,
        feedback: result.feedback || currentState.feedback
     };
+
+    if (detected && !isPaused && typeof result.formAccuracy === 'number' && Number.isFinite(result.formAccuracy)) {
+      score.current.sum += Math.max(0, Math.min(100, result.formAccuracy));
+      score.current.count++;
+    }
 
     // Update UI
     setFormAccuracy(result.formAccuracy || 0);
@@ -171,7 +182,7 @@ export default function WorkoutScreen() {
        setReps(result.reps);
     }
 
-  }, [exercise?.id]);
+  }, [exercise, isPaused]);
 
   const handleModelReady = useCallback(() => {
     setModelReady(true);
@@ -191,37 +202,48 @@ export default function WorkoutScreen() {
 
   // ── Backend Save ───────────────────────────────────────────────────────────
   const saveSessionMutation = useMutation({
-    mutationFn: (data: any) => axiosClient.post('/workouts/session', data),
-    onSuccess: () => {
-      router.push({
-        pathname: '/workout-summary' as any,
+    mutationFn: workoutService.save,
+    onSuccess: (session) => {
+      void queryClient.invalidateQueries({ queryKey: ['activity'] });
+      void queryClient.invalidateQueries({ queryKey: ['workoutHistory'] });
+      router.replace({
+        pathname: '/workout-summary',
         params: {
-          exerciseName: exercise?.name || 'Workout',
-          totalReps: reps.toString(),
-          duration: Math.round(time).toString(),
-          caloriesBurned: Math.round(time * 0.15).toString(),
-          formAccuracy: formAccuracy.toString(),
+          exerciseName: exercise?.name,
+          totalReps: String(session.totalReps),
+          duration: String(session.durationSeconds),
+          caloriesBurned: session.calories === null ? '' : String(session.calories),
+          formAccuracy: session.formScore === null ? '' : String(session.formScore),
         },
       });
     },
-    onError: (err) => console.error('Save failed:', err),
+    onError: error => Alert.alert('Workout could not be saved', error.message),
   });
 
   const handleFinish = () => {
+    if (!exercise?.ready || time < 1 || saveSessionMutation.isPending) return;
     setIsPaused(true);
-    saveSessionMutation.mutate({
-      exerciseName: exercise?.name || 'Workout',
+    sessionInput.current ??= {
+      exerciseId: exercise.id,
+      requestId: randomUUID(),
       totalReps: reps,
-      duration: Math.round(time),
-      caloriesBurned: Math.round(time * 0.15),
-      formAccuracy,
-    });
+      durationSeconds: time,
+      formScore: score.current.count ? Math.round(score.current.sum / score.current.count) : null,
+    };
+    saveSessionMutation.mutate(sessionInput.current);
   };
 
   // ── Derived colours ────────────────────────────────────────────────────────
   const scoreColor = formAccuracy >= 90 ? '#0df20d' : formAccuracy >= 70 ? '#f97316' : '#ef4444';
   const humanColor = humanDetected ? '#0df20d' : 'rgba(255,255,255,0.4)';
   const badgeLabel = !modelReady ? modelStatus.toUpperCase() : humanDetected ? 'HUMAN DETECTED' : 'SEARCHING…';
+
+  if (!exercise?.ready) {
+    return <SafeAreaView style={styles.safeArea}>
+      <Text style={styles.exerciseTitle}>Tracking is unavailable for this exercise.</Text>
+      <TouchableOpacity onPress={() => router.replace('/workouts')}><Text style={styles.exerciseTitle}>Back to workouts</Text></TouchableOpacity>
+    </SafeAreaView>;
+  }
 
   // ── Permission Guards ──────────────────────────────────────────────────────
   if (!permission) {
@@ -306,7 +328,7 @@ export default function WorkoutScreen() {
               <Text style={styles.exerciseTitle}>{exercise?.name || 'Workout'}</Text>
             </View>
 
-            <TouchableOpacity style={styles.glassIconBtn} onPress={() => setIsPaused(p => !p)}>
+            <TouchableOpacity style={styles.glassIconBtn} disabled={sessionInput.current !== null} onPress={() => setIsPaused(p => !p)}>
               <MaterialIcons name={isPaused ? 'play-arrow' : 'pause'} size={24} color="#FFF" />
             </TouchableOpacity>
           </View>

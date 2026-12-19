@@ -1,23 +1,12 @@
-import axiosClient from '../api/axiosClient';
+import { z } from 'zod';
+import { request } from './api';
+import { profile, settings } from './contracts';
 import { User, UserSettings } from '../types/apiTypes';
 
+type ProfileFields = Pick<User, 'name' | 'age' | 'height' | 'weight' | 'primaryGoal' | 'weeklyCommitment'>;
 export const userService = {
-  getProfile: async (): Promise<User> => {
-    const response = await axiosClient.get('user/profile');
-    return response.data;
-  },
-
-  updateProfile: async (userData: Partial<User>): Promise<User> => {
-    const response = await axiosClient.put('user/profile', userData);
-    return response.data;
-  },
-
-  updateSettings: async (settings: Partial<UserSettings>): Promise<UserSettings> => {
-    const response = await axiosClient.patch('user/settings', settings);
-    return response.data;
-  },
-
-  deleteAccount: async (): Promise<void> => {
-    await axiosClient.delete('user');
-  }
+  getProfile: () => request(profile, { url: 'user/profile' }),
+  updateProfile: (data: Partial<ProfileFields>) => request(profile, { url: 'user/profile', method: 'PUT', data }),
+  updateSettings: (data: UserSettings) => request(settings, { url: 'user/settings', method: 'PATCH', data }),
+  deleteAccount: () => request(z.null(), { url: 'user', method: 'DELETE' }),
 };

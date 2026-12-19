@@ -1,14 +1,13 @@
-import { validate, schemas } from '../validators';
-import express from 'express';
-import { getAllWorkouts, getTodayPlan, startWorkout, completeWorkout, saveWorkoutSession } from '../controllers/workoutController';
+import { Router } from 'express';
+import { activity, history, listExercises, saveSession } from '../controllers/workoutController';
 import { protect } from '../middleware/authMiddleware';
+import { schemas, validate } from '../validators';
 
-const router = express.Router();
-
-router.get('/', protect, validate(undefined, schemas.search), getAllWorkouts);
-router.get('/today', protect, validate(), getTodayPlan);
-router.post('/start', protect, validate(schemas.start), startWorkout);
-router.post('/complete', protect, validate(schemas.complete), completeWorkout);
-router.post('/session', protect, validate(schemas.session), saveWorkoutSession);
+const router = Router();
+router.use(protect);
+router.get('/', validate(undefined, schemas.catalog), listExercises);
+router.get('/history', validate(undefined, schemas.history), history);
+router.get('/activity', validate(undefined, schemas.activity), activity);
+router.post('/session', validate(schemas.session), saveSession);
 
 export default router;
