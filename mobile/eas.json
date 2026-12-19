@@ -16,7 +16,8 @@
         "buildType": "apk"
       },
       "credentialsSource": "remote",
-      "environment": "preview"
+      "environment": "preview",
+      "autoIncrement": "versionCode"
     },
     "production": {
       "autoIncrement": true,

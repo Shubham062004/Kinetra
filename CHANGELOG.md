@@ -2,6 +2,19 @@
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [3.0.1] - 2026-12-20
+
+### Security
+
+- Revoke existing sessions after a password change or reset.
+- Remove unused Android permissions and disable app backup and cleartext Android connections.
+- Restrict pose WebView navigation and validate app-bound messages.
+- Apply compatible dependency security updates.
+
+### Fixed
+
+- Remove locally stored coach messages and pending workouts after account deletion.
+
 ## [3.0.0] - 2026-12-20
 
 ### Added
