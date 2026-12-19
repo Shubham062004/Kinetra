@@ -1,3 +1,4 @@
+import {useTheme} from '../src/shared/theme';
 import React from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { create } from 'zustand';
@@ -6,14 +7,15 @@ import { create } from 'zustand';
 export const useResetCode = create(() => ({ email: '', code: '' }));
 
 export function OtpInput({ value, onChange }: { value: string; onChange: (code: string) => void }) {
+    const t=useTheme();
     const [focused, setFocused] = React.useState(false);
     return (
         <View style={styles.row}>
             {Array.from({ length: 6 }, (_, index) => (
                 <View key={index} accessible={false} style={[
-                    styles.box, focused && index === Math.min(value.length, 5) && styles.focus,
+                    styles.box,{borderColor:t.border,backgroundColor:t.surface}, focused && index === Math.min(value.length, 5) && {borderColor:t.accent},
                 ]}>
-                    <Text style={styles.digit}>{value[index]}</Text>
+                    <Text style={[styles.digit,{color:t.text,fontFamily:t.font.bold}]}>{value[index]}</Text>
                 </View>
             ))}
             <TextInput
@@ -33,7 +35,6 @@ export function OtpInput({ value, onChange }: { value: string; onChange: (code: 
 
 const styles = StyleSheet.create({
     row: { flexDirection: 'row', gap: 6, marginBottom: 24 },
-    box: { flex: 1, height: 52, justifyContent: 'center', borderWidth: 1, borderColor: '#64748b', borderRadius: 10 },
-    focus: { borderColor: '#C1FA49' },
-    digit: { textAlign: 'center', fontSize: 22, color: '#fff' },
+    box: { flex: 1, height: 52, justifyContent: 'center', borderWidth: 1, borderRadius: 10 },
+    digit: { textAlign: 'center', fontSize: 22 },
 });

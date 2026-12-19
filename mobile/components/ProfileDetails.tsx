@@ -1,11 +1,10 @@
-import { Card, Detail, Label } from './DataScreen';
+import {Avatar, Card, Detail, Label } from './DataScreen';
 import type { User } from '../src/types/apiTypes';
 
 export function ProfileDetails({ user }: { user: User }) {
-  const initials = user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('');
   return <>
     <Card>
-      <Label>{initials || user.email.slice(0, 2).toUpperCase()}</Label>
+      <Avatar name={user.name||user.email}/>
       <Label>{user.name}</Label>
       <Detail>{user.email}</Detail>
     </Card>

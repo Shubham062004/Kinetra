@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, Switch, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
@@ -7,40 +7,19 @@ import { Button, Card, DataScreen, Detail, Field, FormError, Label, LoadError, L
 import { useProfile } from '../src/hooks/useProfile';
 import { useAuthStore } from '../src/store/authStore';
 import { authService } from '../src/services/authService';
-import { storage } from '../src/utils/storage';
+import {modes,useTheme} from '../src/shared/theme';
+import {Chip,Toast} from '../components/DataScreen';
 import { isStrongPassword, passwordHint } from '../../backend/src/shared/password';
-
-const modes = ['Light', 'Dark', 'System'] as const;
-type Appearance = typeof modes[number];
 
 export default function Settings() {
   const router = useRouter();
   const { account, settings, remove } = useProfile();
   const logout = useAuthStore(state => state.logout);
-  const [appearance, setAppearance] = useState<Appearance>('System');
-  const [appearanceError, setAppearanceError] = useState<unknown>();
+  const {mode:appearance,choose,error:appearanceError}=useTheme();
   const [showPassword, setShowPassword] = useState(false);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const password = useMutation({ mutationFn: () => authService.changePassword(current, next) });
-
-  useEffect(() => {
-    let mounted = true;
-    storage.getItem('appearance').then(value => {
-      if (mounted && modes.some(mode => mode === value)) setAppearance(value as Appearance);
-    }).catch(error => { if (mounted) setAppearanceError(error); });
-    return () => { mounted = false; };
-  }, []);
-
-  async function choose(mode: Appearance) {
-    try {
-      await storage.setItem('appearance', mode);
-      setAppearance(mode);
-      setAppearanceError(undefined);
-    } catch (error) {
-      setAppearanceError(error);
-    }
-  }
 
   const deleteAccount = () => Alert.alert('Delete account', 'Permanently delete your account and workout data?', [
     { text: 'Cancel', style: 'cancel' },
@@ -64,8 +43,8 @@ export default function Settings() {
       </Card>
       <Card>
         <Label>Appearance</Label><Detail>{appearance}</Detail>
-        <View className="flex-row gap-2">
-          {modes.map(mode => <Button key={mode} title={mode} onPress={() => choose(mode)} disabled={mode === appearance} />)}
+        <View className="flex-row flex-wrap gap-2">
+          {modes.map(mode => <Chip key={mode} title={mode} onPress={() => choose(mode)} selected={mode === appearance} />)}
         </View>
         <FormError error={appearanceError} />
       </Card>
@@ -88,10 +67,10 @@ export default function Settings() {
               setNext('');
             } })} />
         </>}
-        {password.isSuccess && <Detail>Password updated</Detail>}
+        {password.isSuccess && <Toast>Password updated</Toast>}
       </Card>
       <Button title="Log out" onPress={logout} />
-      <Button title="Delete account" onPress={deleteAccount} disabled={remove.isPending} />
+      <Button variant="destructive" title="Delete account" onPress={deleteAccount} disabled={remove.isPending} />
       <FormError error={remove.error} />
     </>}
     <Detail>Kinetra (c) 2026 · {Constants.expoConfig?.version}</Detail>

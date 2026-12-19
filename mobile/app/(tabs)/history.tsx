@@ -1,4 +1,4 @@
-import { Button, Card, DataScreen, Detail, FormError, Label, LoadError, Loading, minutes } from '../../components/DataScreen';
+import { EmptyState,Button, Card, DataScreen, Detail, FormError, Label, LoadError, Loading, minutes } from '../../components/DataScreen';
 import { getExerciseById } from '../../src/features/workout/config/exerciseConfig';
 import { useWorkoutHistory } from '../../src/hooks/useWorkout';
 
@@ -9,7 +9,7 @@ export default function History() {
     {history.isPending ? <Loading /> : history.isError && !items.length
       ? <LoadError error={history.error} retry={history.refetch} />
       : <>
-        {items.length === 0 && <Detail>No workouts yet</Detail>}
+        {items.length === 0 && <EmptyState/>}
         {items.map(item => <Card key={item.id}>
           <Label>{getExerciseById(item.exerciseId ?? '')?.name ?? 'Unidentified exercise'}</Label>
           <Detail>{new Date(item.completedAt).toLocaleString()}</Detail>
