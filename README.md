@@ -252,93 +252,23 @@ The API returns `{ success: true, data }` on success and `{ success: false, erro
 
 ---
 
-## 📱 App Screens
+## App navigation
 
-```
-Onboarding (1→2→3)
-       ↓
-  Login / Signup
-    ↓         ↓
-Forgot     Google
-Password    OAuth
-       ↓
-    Home (Dashboard)
-    ├── Workouts Tab
-    │    └── Workout Screen ← AI Pose Detection Live
-    ├── Progress Tab
-    ├── Diet Plan Tab
-    ├── AI Chatbot Tab
-    └── Profile Tab
-         └── Settings / Edit Profile
-```
+Onboarding leads to login and signup. Home links to Profile, History and Nutrition. The five tabs are Home, Workouts, Start, Progress and Coach. Workouts and Start open camera setup for the selected exercise. Profile links to Settings and Edit profile.
 
----
+## Source layout
 
-## 📁 Key Source Files
-
-| File | Role |
+| Path | Role |
 |---|---|
-| `mobile/app/workout-screen.tsx` | Core workout AI screen |
-| `mobile/src/components/PoseDetectionView.jsx` | WebView ML engine |
-| `mobile/src/components/SkeletonOverlay.jsx` | SVG skeleton renderer |
-| `mobile/src/ml/postureAnalyzer.js` | Joint angle + posture scoring |
-| `mobile/src/ml/poseDetector.js` | MoveNet model loader |
-| `backend/src/controllers/authController.ts` | Auth logic |
-| `backend/src/models/User.ts` | User mongoose schema |
-| `backend/src/server.ts` | Express app entry point |
+| `mobile/app/` | Expo Router entry points |
+| `mobile/src/features/` | Auth, workout, coach, diet, progress and profile |
+| `mobile/src/shared/` | UI, theme, API, configuration and utilities |
+| `backend/src/controllers/` | HTTP request and response handling |
+| `backend/src/services/` | Business logic and database queries |
+| `backend/src/tests/` | Backend tests |
+| `backend/src/server.ts` | Express entry point |
 
----
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create your feature branch: `git checkout -b feat/your-feature`
-3. Commit changes: `git commit -m 'feat: add your feature'`
-4. Push to branch: `git push origin feat/your-feature`
-5. Open a Pull Request
-
----
-
-## 📄 License
-
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
-
----
-
-<div align="center">
-
-Built with ❤️ by [Shubham](https://github.com/Shubham062004)
-
-⭐ Star this repo if you found it useful!
-
-</div>       ↓
-Forgot     Google
-Password    OAuth
-       ↓
-   Home (Dashboard)
-   ├── Workouts Tab
-   │    └── Workout Screen ← AI Pose Detection Live
-   ├── Progress Tab
-   ├── Diet Plan Tab
-   ├── AI Chatbot Tab
-   └── Profile Tab
-        └── Settings / Edit Profile
-```
-
----
-
-## 📁 Key Source Files
-
-| File | Role |
-|---|---|
-| `mobile/app/workout-screen.tsx` | Core workout AI screen |
-| `mobile/src/components/PoseDetectionView.jsx` | WebView ML engine |
-| `mobile/src/components/SkeletonOverlay.jsx` | SVG skeleton renderer |
-| `mobile/src/ml/postureAnalyzer.js` | Joint angle + posture scoring |
-| `mobile/src/ml/poseDetector.js` | MoveNet model loader |
-| `backend/src/controllers/authController.ts` | Auth logic |
-| `backend/src/models/User.ts` | User mongoose schema |
-| `backend/src/server.ts` | Express app entry point |
+Run `npm run typecheck`, `npm run lint` and `npm test` in both packages. Run `npm run format` in the package you are editing to apply its Prettier settings.
 
 ---
 
