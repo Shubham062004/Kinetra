@@ -8,5 +8,10 @@
     "outDir": "dist/tests",
     "types": []
   },
-  "include": ["src/features/workout/ml/*.ts", "src/features/workout/pending.ts", "src/features/coach/historyStore.ts", "src/shared/theme/tokens.ts"]
+  "include": [
+    "src/features/workout/ml/*.ts",
+    "src/features/workout/services/pending.ts",
+    "src/features/coach/services/historyStore.ts",
+    "src/shared/theme/tokens.ts"
+  ]
 }

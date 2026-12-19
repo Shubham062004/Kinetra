@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { historyStore } = require('../dist/tests/features/coach/historyStore');
+const { historyStore } = require('../dist/tests/features/coach/services/historyStore');
 
 test('keeps only the last 50 messages, in order, isolated by account, across restarts', async () => {
   const values = new Map();

@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { analyzeExercise, initialState, WorkoutStats } = require('../dist/tests/features/workout/ml/exerciseEngine');
-const { angle } = require('../dist/tests/ml/geometry');
+const { angle } = require('../dist/tests/features/workout/ml/geometry');
 const catalog = require('../src/features/workout/config/exercises.json');
 
 function point(x, y) { return { x, y, score: 0.95 }; }

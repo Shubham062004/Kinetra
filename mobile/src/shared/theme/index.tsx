@@ -5,8 +5,8 @@ import { vars } from 'nativewind';
 import { DarkTheme, DefaultTheme, ThemeProvider as NavigationTheme } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import * as NavigationBar from 'expo-navigation-bar';
-import { storage } from '../../utils/storage';
-import { tokens } from './tokens';
+import { storage } from '@/shared/utils/storage';
+import { tokens } from '@/shared/theme/tokens';
 
 export const modes = ['Light', 'Dark', 'System'] as const;
 type Mode = (typeof modes)[number];
