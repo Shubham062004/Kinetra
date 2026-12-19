@@ -39,7 +39,10 @@ export function analyzeExercise(id: string, points: Point[], state: State): Resu
   const { angle, rules, up, down, target, increasing } = motion;
   if (!Number.isFinite(angle) || rules.some(rule => !Number.isFinite(rule.penalty))) return null;
   const stage = down ? 'down' : up ? 'up' : state.stage;
-  const counted = up && state.stage === 'down';
+  // Accept an immediately preceding bottom signal of zero, as well as a latched
+  // bottom across intermediate frames during a slower rise.
+  const prevScore = state.prevScore ?? 100;
+  const counted = up && (state.stage === 'down' || (id === 'squats' && prevScore < 55));
   const descendingFirst = ['squats', 'bandsquat', 'pushup', 'deadlift', 'lunges'].includes(id);
   const tracking = state.stage === (descendingFirst ? 'up' : 'down');
   let extreme: number | undefined;
