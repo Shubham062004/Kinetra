@@ -35,6 +35,7 @@ export const schemas = {
     activity: z.strictObject({ offset: z.coerce.number().int().min(-720).max(840).optional() }),
     session: z.strictObject({
         exerciseId: text, requestId: z.uuid(), totalReps: reps,
+        completedAt: z.iso.datetime().optional(),
         durationSeconds: z.number().int().positive().max(86_400),
         formScore: z.number().min(0).max(100).nullable(),
     }),

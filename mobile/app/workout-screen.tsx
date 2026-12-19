@@ -16,9 +16,11 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import { workoutService, type SessionInput } from '../src/services/workoutService';
+import { saveWorkout } from '../src/services/workoutQueue';
+import type { SessionInput } from '../src/features/workout/pending';
+import { useAuthStore } from '../src/store/authStore';
+import { estimateCalories } from '../../backend/src/shared/calories';
 import SkeletonOverlay from '../src/components/SkeletonOverlay';
 import PoseDetectionView from '../src/components/PoseDetectionView';
 import { analyzeExercise, initialState } from '../src/features/workout/ml/exerciseEngine';
@@ -36,7 +38,8 @@ export default function WorkoutScreen() {
   const exerciseKey = typeof params.exercise === 'string' ? params.exercise : '';
   const exercise = getExerciseById(exerciseKey);
 
-  const queryClient = useQueryClient();
+  const user = useAuthStore(state => state.user);
+  const [saving, setSaving] = useState(false);
   const sessionInput = useRef<SessionInput | null>(null);
   const score = useRef({ sum: 0, count: 0 });
   const [permission, requestPermission] = useCameraPermissions();
@@ -184,36 +187,29 @@ export default function WorkoutScreen() {
   }, []);
 
   // ── Backend Save ───────────────────────────────────────────────────────────
-  const saveSessionMutation = useMutation({
-    mutationFn: workoutService.save,
-    onSuccess: (session) => {
-      void queryClient.invalidateQueries({ queryKey: ['activity'] });
-      void queryClient.invalidateQueries({ queryKey: ['workoutHistory'] });
-      router.replace({
-        pathname: '/workout-summary',
-        params: {
-          exerciseName: exercise?.name,
-          totalReps: String(session.totalReps),
-          duration: String(session.durationSeconds),
-          caloriesBurned: session.calories === null ? '' : String(session.calories),
-          formAccuracy: session.formScore === null ? '' : String(session.formScore),
-        },
-      });
-    },
-    onError: error => Alert.alert('Workout could not be saved', error.message),
-  });
-
-  const handleFinish = () => {
-    if (!exercise?.ready || time < 1 || saveSessionMutation.isPending) return;
+  const handleFinish = async () => {
+    if (!user || !exercise?.ready || time < 1 || saving) return;
+    setSaving(true);
     setIsPaused(true);
     sessionInput.current ??= {
       exerciseId: exercise.id,
       requestId: randomUUID(),
       totalReps: reps,
-      durationSeconds: time,
+      durationSeconds: Math.floor(time), completedAt: new Date().toISOString(),
       formScore: score.current.count ? Math.round(score.current.sum / score.current.count) : null,
     };
-    saveSessionMutation.mutate(sessionInput.current);
+    const input = sessionInput.current;
+    try {
+      await saveWorkout(user.id, input);
+      router.replace({ pathname: '/workout-summary', params: {
+        exerciseName: exercise.name, totalReps: input.totalReps, duration: input.durationSeconds,
+        caloriesBurned: estimateCalories(exercise.met, input.durationSeconds, user.weight),
+        formAccuracy: input.formScore ?? '',
+      } });
+    } catch {
+      setSaving(false);
+      Alert.alert('Unable to save', 'Free some device storage and tap Finish again.');
+    }
   };
 
   // ── Derived colours ────────────────────────────────────────────────────────
@@ -470,13 +466,13 @@ export default function WorkoutScreen() {
               <TouchableOpacity
                 style={styles.controlAction}
                 onPress={handleFinish}
-                disabled={saveSessionMutation.isPending}
+                disabled={saving}
               >
                 <View style={styles.controlIconCircleRed}>
                   <MaterialIcons name="stop" size={24} color="#ef4444" />
                 </View>
                 <Text style={[styles.controlActionText, { color: 'rgba(239,68,68,0.8)' }]}>
-                  {saveSessionMutation.isPending ? 'SAVING' : 'FINISH'}
+                  {saving ? 'SAVING' : 'FINISH'}
                 </Text>
               </TouchableOpacity>
             </View>
