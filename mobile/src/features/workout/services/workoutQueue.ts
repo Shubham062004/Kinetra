@@ -31,3 +31,5 @@ export async function retryWorkouts(id: string) {
     Alert.alert('Could not read saved workouts', 'Check your device storage and reopen the app.');
   }
 }
+
+export const clearPendingWorkouts = (id: string) => queue.clear(id);
