@@ -1,6 +1,7 @@
 import { env } from './config/env';
 
 import express, { Express, Request, Response, NextFunction } from 'express';
+import { sanitize } from './middleware/sanitize';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -19,23 +20,22 @@ const app: Express = express();
 app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
 
-// Middleware
-app.use(cors({
-    origin: '*',
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept'],
-    credentials: true
-}));
-app.use(helmet({
-    crossOriginResourcePolicy: { policy: "cross-origin" }
-}));
-app.use(express.json());
-
-// Request Logger
-app.use((req: Request, res: Response, next: NextFunction) => {
-    console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
+app.use(helmet());
+app.use((req, res, next) => {
+    const origin = req.get('Origin');
+    if (origin !== undefined && !env.CORS_ORIGINS.includes(origin)) {
+        res.status(403).json({ success: false, message: 'Origin not allowed' });
+        return;
+    }
     next();
 });
+app.use(cors({
+    origin: env.CORS_ORIGINS,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    credentials: true,
+}));
+app.use(express.json({ limit: '100kb' }));
+app.use(sanitize);
 
 // Rate limiting
 const limiter = rateLimit({
