@@ -1,55 +1,60 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialIcons } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { minutes } from '../components/DataScreen';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { z } from 'zod';
+import { getExerciseById } from '../src/features/workout/config/exerciseConfig';
+import { Button, DataScreen, Detail } from '../components/DataScreen';
 
-export default function WorkoutSummaryScreen() {
-  const router = useRouter();
-  const params = useLocalSearchParams();
+const details = z.object({
+  exercise: z.string(),
+  totalReps: z.coerce.number().int().nonnegative(),
+  duration: z.coerce.number().int().positive(),
+  calories: z.coerce.number().int().nonnegative(),
+  form: z.union([z.literal(''), z.coerce.number().min(0).max(100)]),
+  faults: z.string().transform((value, ctx) => {
+    try { return JSON.parse(value) as unknown; }
+    catch {
+      ctx.addIssue({ code: 'custom', message: 'Invalid faults' });
+      return z.NEVER;
+    }
+  }).pipe(z.array(z.object({ cue: z.string(), tip: z.string(), count: z.number().int().positive() })).max(2)),
+});
 
-  const exerciseName = (params.exerciseName as string) || "Workout";
-  const totalReps = (params.totalReps as string) || "0";
-  const duration = (params.duration as string) || "0";
-  const caloriesBurned = (params.caloriesBurned as string) || "No data yet";
-  const formAccuracy = params.formAccuracy ? params.formAccuracy + "%" : "No data yet";
-
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#0a0f0a" }}>
-      <ScrollView className="flex-1 px-6 pt-10">
-        <View className="items-center mb-10">
-            <View className="w-20 h-20 bg-primary/20 rounded-full items-center justify-center mb-4">
-                <MaterialIcons name="emoji-events" size={48} color="#0df20d" />
-            </View>
-            <Text className="text-white text-3xl font-bold">Workout Complete!</Text>
-            <Text className="text-gray-400 text-lg mt-1">Excellent work on your {exerciseName}</Text>
-        </View>
-
-        <View className="flex-row flex-wrap gap-4 mb-10">
-            <SummaryCard icon="fitness-center" label="Total Reps" value={totalReps} color="#0df20d" />
-            <SummaryCard icon="timer" label="Duration" value={minutes(Number(duration)) + " min"} color="#0ea5e9" />
-            <SummaryCard icon="local-fire-department" label="Calories" value={caloriesBurned} color="#f97316" />
-            <SummaryCard icon="bolt" label="Avg Accuracy" value={formAccuracy} color="#fbbf24" />
-        </View>
-
-        <TouchableOpacity 
-            className="bg-primary w-full py-4 rounded-2xl items-center shadow-lg shadow-primary/30 mb-8"
-            onPress={() => router.push('/(tabs)')}
-        >
-            <Text className="text-black font-bold text-lg">BACK TO DASHBOARD</Text>
-        </TouchableOpacity>
-      </ScrollView>
-    </SafeAreaView>
-  );
+function Stat({ label, value }: { label: string; value: string }) {
+  return <View className="flex-1 gap-2 rounded-2xl bg-[#151A17] p-4">
+    <Text className="text-[#A7AFA9]">{label}</Text>
+    <Text className="text-white text-2xl font-bold">{value}</Text>
+  </View>;
 }
 
-function SummaryCard({ icon, label, value, color }: { icon: any, label: string, value: string, color: string }) {
-    return (
-        <View className="flex-1 min-w-[45%] bg-white/5 border border-white/10 p-5 rounded-3xl items-center">
-            <MaterialIcons name={icon} size={24} color={color} className="mb-2" />
-            <Text className="text-[10px] text-gray-500 uppercase font-bold">{label}</Text>
-            <Text className="text-2xl font-bold text-white mt-1">{value}</Text>
-        </View>
-    );
+export default function WorkoutSummary() {
+  const router = useRouter();
+  const parsed = details.safeParse(useLocalSearchParams());
+  const done = () => router.dismissTo('/(tabs)');
+  if (!parsed.success) return <DataScreen title="Summary unavailable">
+    <Detail>Check History after your device syncs.</Detail><Button title="Done" onPress={done} />
+  </DataScreen>;
+  const { exercise, totalReps, duration, calories, form, faults } = parsed.data;
+
+  return <ScrollView className="flex-1 bg-[#090B0C]" contentContainerStyle={{ padding: 24, gap: 16, paddingBottom: 48 }}>
+    <Text className="text-[#C1FA49] font-bold tracking-widest">WORKOUT COMPLETE</Text>
+    <Text className="text-white text-4xl font-bold mb-3">{getExerciseById(exercise)?.name}</Text>
+    <View className="flex-row gap-3">
+      <Stat label="Reps" value={String(totalReps)} />
+      <Stat label="Duration" value={Math.floor(duration / 60) + ':' + String(duration % 60).padStart(2, '0')} />
+    </View>
+    <View className="flex-row gap-3">
+      <Stat label="Estimated kcal" value={String(calories)} />
+      <Stat label="Average form" value={form === '' ? 'No data yet' : form + '%'} />
+    </View>
+    <Text className="text-white text-xl font-bold mt-3">Most frequent faults</Text>
+    {!faults.length && <Text className="text-[#A7AFA9]">{form === '' ? 'No form data recorded.' : 'No faults recorded.'}</Text>}
+    {faults.map(fault => <View key={fault.cue} className="p-4 gap-2 bg-[#151A17] rounded-2xl">
+      <Text className="text-[#FFB020] text-lg font-bold">{fault.cue} ({fault.count})</Text>
+      <Text className="text-[#F4F6F0] text-base">{fault.tip}</Text>
+    </View>)}
+    <Text className="text-[#A7AFA9]">Saved on this device for sync. If offline, reopen the app when connected.</Text>
+    <Pressable accessibilityRole="button" onPress={done} className="p-4 mt-2 bg-[#C1FA49] rounded-2xl">
+      <Text className="text-center text-lg font-bold text-[#090B0C]">Done</Text>
+    </Pressable>
+  </ScrollView>;
 }
