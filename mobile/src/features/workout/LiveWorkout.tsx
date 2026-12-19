@@ -136,7 +136,7 @@ export default function LiveWorkout({ exercise, onExit }: Props) {
     {running && <SkeletonOverlay source={overlay} />}
     {!failed && <PoseDetectionView key={'model' + attempt} ref={detector} onFrame={onFrame}
       onReady={ready} onModelStage={modelStage} onError={fail} />}
-    <SafeAreaView edges={['bottom', 'left', 'right']} className="flex-1 justify-between">
+    <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, justifyContent: 'space-between' }}>
       <View className="bg-black/80 p-4 gap-2">
         <View className="flex-row items-center justify-between">
           <Text className="text-white font-bold text-xl">{exercise.name}</Text>
@@ -159,7 +159,7 @@ export default function LiveWorkout({ exercise, onExit }: Props) {
             : stage === 'model' ? '2 of 2  Loading MoveNet' : 'Starting camera'}</Text>
         </>}
       </View>}
-      <View className="bg-black/85 p-5 items-center gap-4">
+      <View className="bg-black/90 p-5 items-center gap-4">
         <Text accessibilityLiveRegion="polite" className="text-white font-bold text-center text-lg">
           {saving ? 'Saving on device...' : saveFailed ? 'Could not save. Free device storage and retry before closing.'
             : paused ? 'Paused' : running ? display.cue : 'Keep your full body in view'}
