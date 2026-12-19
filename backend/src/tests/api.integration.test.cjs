@@ -1,4 +1,5 @@
 const request = require('supertest');
+jest.mock('mongoose', () => global.integrationMongoose);
 const mongoose = require('mongoose');
 const { randomUUID } = require('node:crypto');
 const { MongoMemoryServer } = require('mongodb-memory-server');
@@ -25,7 +26,7 @@ let clientNumber = 0;
 
 beforeAll(async () => {
     database = await MongoMemoryServer.create();
-    await mongoose.connect(database.getUri());
+    await mongoose.connect(database.getUri(), { serverSelectionTimeoutMS: 5_000 });
     await Promise.all([User.init(), Session.init(), Stats.init(), Diet.init()]);
 });
 afterAll(async () => {
