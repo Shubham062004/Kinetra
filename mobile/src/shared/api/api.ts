@@ -1,11 +1,11 @@
-import axios, { AxiosRequestConfig, isAxiosError, isCancel } from 'axios';
+import axios, { AxiosRequestConfig, create as createClient, isAxiosError, isCancel } from 'axios';
 import { z } from 'zod';
 import { create } from 'zustand';
 import { useAuthStore } from '@/features/auth/services/authStore';
 import { config } from '@/shared/config/env';
 import { health } from '@/shared/api/contracts';
 
-const api = axios.create({ baseURL: config.apiUrl, timeout: 15_000 });
+const api = createClient({ baseURL: config.apiUrl, timeout: 15_000 });
 const errorBody = z.object({
   success: z.literal(false),
   error: z.object({ code: z.string(), message: z.string() }),
