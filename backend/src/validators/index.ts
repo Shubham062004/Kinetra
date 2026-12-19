@@ -18,6 +18,7 @@ const nonEmpty = (value: object) => Object.keys(value).length > 0;
 
 export const schemas = {
     register: z.strictObject({ name: text, email, password, ...optionalMeasurements, goal: z.string().max(150).optional() }),
+    change: z.strictObject({ currentPassword: password, newPassword: password }),
     login: z.strictObject({ email, password }),
     forgot: z.strictObject({ email }),
     verify: z.strictObject({ email, otp }),

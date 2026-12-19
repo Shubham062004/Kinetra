@@ -22,7 +22,7 @@ export function authLimits() {
 function aiLimit(windowMs: number, limit: number) {
     return rateLimit({
         ...defaults, windowMs, limit,
-        keyGenerator: (req: AuthRequest) => req.user.id,
+        keyGenerator: (req: AuthRequest) => req.user!.id,
     });
 }
 

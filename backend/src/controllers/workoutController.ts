@@ -29,7 +29,7 @@ export const startWorkout = async (req: AuthRequest, res: Response) => {
     try {
         // we can pass a dummy workout ID if it doesn't come in body just to simulate start
         const workoutId = req.body.workoutId || "dummy-id";
-        const result = await workoutService.startWorkout(req.user.id, workoutId);
+        const result = await workoutService.startWorkout(req.user!.id, workoutId);
         res.status(200).json({ success: true, data: result });
     } catch (error: any) {
 
@@ -42,7 +42,7 @@ export const completeWorkout = async (req: AuthRequest, res: Response) => {
         const { duration, reps, calories } = req.body;
         const workoutId = req.body.workoutId || "dummy-id";
         
-        const result = await workoutService.completeWorkout(req.user.id, workoutId, { duration, reps, calories });
+        const result = await workoutService.completeWorkout(req.user!.id, workoutId, { duration, reps, calories });
         
         res.status(200).json({ success: true, data: result });
     } catch (error: any) {
@@ -54,7 +54,7 @@ export const completeWorkout = async (req: AuthRequest, res: Response) => {
 export const saveWorkoutSession = async (req: AuthRequest, res: Response) => {
     try {
         const { exerciseName, totalReps, duration, caloriesBurned, formAccuracy } = req.body;
-        const result = await workoutService.saveMLSession(req.user.id, {
+        const result = await workoutService.saveMLSession(req.user!.id, {
             exerciseName,
             totalReps,
             duration,

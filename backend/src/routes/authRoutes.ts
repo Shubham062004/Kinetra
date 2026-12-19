@@ -1,6 +1,6 @@
 import { validate, schemas } from '../validators';
 import express from 'express';
-import { register, login, forgotPassword, verifyOtp, resetPassword, googleAuth, getMe } from '../controllers/authController';
+import { changePassword, register, login, forgotPassword, verifyOtp, resetPassword, googleAuth, getMe } from '../controllers/authController';
 import { protect } from '../middleware/authMiddleware';
 
 import { authLimits } from '../middleware/rateLimiters';
@@ -13,6 +13,7 @@ router.post('/forgot-password', ...authLimits(), validate(schemas.forgot), forgo
 router.post('/verify-otp', ...authLimits(), validate(schemas.verify), verifyOtp);
 router.post('/reset-password', ...authLimits(), validate(schemas.reset), resetPassword);
 router.post('/google', validate(schemas.google), googleAuth);
+router.post('/change-password', protect, ...authLimits(), validate(schemas.change), changePassword);
 router.get('/me', protect, validate(), getMe);
 
 export default router;

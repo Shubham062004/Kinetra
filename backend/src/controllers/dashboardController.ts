@@ -7,7 +7,7 @@ import * as dashboardService from '../services/dashboardService';
 // @access  Private
 export const getDashboardSummary = async (req: AuthRequest, res: Response) => {
     try {
-        const userId = req.user.id;
+        const userId = req.user!.id;
         const summary = await dashboardService.getDashboardSummary(userId);
         res.status(200).json({ success: true, data: summary });
     } catch (error: any) {

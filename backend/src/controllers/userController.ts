@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import User from '../models/User';
+import WorkoutSession from '../models/WorkoutSession';
+import DietPlan from '../models/DietPlan';
 import UserStats from '../models/UserStats';
 
 export const getProfile = async (req: any, res: Response) => {
@@ -52,7 +54,12 @@ export const updateSettings = async (req: any, res: Response) => {
 
 export const deleteAccount = async (req: any, res: Response) => {
     try {
-        await User.findByIdAndDelete(req.user.id);
+        const userId = req.user.id;
+        // Delete the account last so a failed cleanup can be retried on standalone MongoDB.
+        await WorkoutSession.deleteMany({ userId });
+        await UserStats.deleteMany({ userId });
+        await DietPlan.deleteMany({ userId });
+        await User.deleteOne({ _id: userId });
         res.status(200).json({ message: 'Account deleted successfully' });
     } catch (error) {
         res.status(500).json({ success: false, message: 'Server error' });

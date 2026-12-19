@@ -1,3 +1,6 @@
+import { AuthRequest } from '../middleware/authMiddleware';
+import { hashPassword } from '../utils/hashPassword';
+import { resetFields } from '../services/otpService';
 import { env } from '../config/env';
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
@@ -187,3 +190,21 @@ export const getMe = async (req: any, res: Response): Promise<void> => {
         res.status(500).json({ success: false, message: 'Server error' });
     }
 };
+
+export async function changePassword(req: AuthRequest, res: Response) {
+    const { currentPassword, newPassword } = req.body;
+    if (!isStrongPassword(newPassword)) {
+        return res.status(400).json({ success: false, message: passwordHint });
+    }
+    const user = await User.findById(req.user!.id).select('_id +password');
+    if (!user?.password || !await user.matchPassword(currentPassword)) {
+        return res.status(403).json({ success: false, message: 'Incorrect current password' });
+    }
+    const result = await User.updateOne({ _id: user._id, password: user.password }, {
+        $set: { password: await hashPassword(newPassword) }, $unset: resetFields,
+    });
+    if (!result.modifiedCount) {
+        return res.status(409).json({ success: false, message: 'Password changed. Try again.' });
+    }
+    res.json({ message: 'Password updated successfully' });
+}
