@@ -1,4 +1,4 @@
-import { confidence, type Joint, type Point } from '../../../ml/geometry';
+import { confidence, type Joint, type Point } from './geometry';
 import { exercises, type Direction, type Rule, type State } from './rules';
 
 export const initialState: State = { stage: 'up', reps: 0 };

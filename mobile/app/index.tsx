@@ -1,1 +1,1 @@
-export { default } from './onboarding1';
+export { default } from '@/features/auth/components/WelcomeScreen';

@@ -18,7 +18,13 @@ const reps = nonNegative.int();
 const nonEmpty = (value: object) => Object.keys(value).length > 0;
 
 export const schemas = {
-    register: z.strictObject({ name: text, email, password, ...optionalMeasurements, goal: z.string().max(150).optional() }),
+    register: z.strictObject({
+        name: text,
+        email,
+        password,
+        ...optionalMeasurements,
+        goal: z.string().max(150).optional(),
+    }),
     change: z.strictObject({ currentPassword: password, newPassword: password }),
     login: z.strictObject({ email, password }),
     forgot: z.strictObject({ email }),
@@ -27,23 +33,52 @@ export const schemas = {
     google: z.strictObject({ idToken: z.string().min(1).max(8192) }),
     chat: z.strictObject({
         message: z.string().trim().min(1).max(1000),
-        history: z.array(z.strictObject({
-            role: z.enum(['user', 'assistant']), content: z.string().trim().min(1).max(1000),
-        })).max(10).default([]),
+        history: z
+            .array(
+                z.strictObject({
+                    role: z.enum(['user', 'assistant']),
+                    content: z.string().trim().min(1).max(1000),
+                }),
+            )
+            .max(10)
+            .default([]),
         offset: z.int().min(-720).max(840).optional(),
     }),
     preferences: z.strictObject({
-        dietType: text.optional(), allergies: z.array(text).max(30), intermittentFasting: z.boolean(),
-        equationSex: z.enum(['female', 'male']).optional(), activity: z.enum(['low', 'light', 'moderate', 'high']).optional(),
+        dietType: text.optional(),
+        allergies: z.array(text).max(30),
+        intermittentFasting: z.boolean(),
+        equationSex: z.enum(['female', 'male']).optional(),
+        activity: z.enum(['low', 'light', 'moderate', 'high']).optional(),
     }),
-    profile: z.strictObject({ name: text, ...measurements, primaryGoal: text, weeklyCommitment: z.number().int().min(1).max(7) }).partial().refine(nonEmpty),
+    profile: z
+        .strictObject({
+            name: text,
+            ...measurements,
+            primaryGoal: text,
+            weeklyCommitment: z.number().int().min(1).max(7),
+        })
+        .partial()
+        .refine(nonEmpty),
     settings: z.strictObject({ notifications: z.boolean() }),
-    catalog: z.strictObject({ search: z.string().max(150).optional() }),
+    catalog: z.strictObject({
+        search: z.string().max(150).optional(),
+        offset: z.coerce.number().int().min(0).max(100_000).optional(),
+        limit: z.coerce.number().int().min(1).max(100).optional(),
+    }),
     health: z.strictObject({ deep: z.literal('1').optional() }),
-    history: z.strictObject({ limit: z.coerce.number().int().min(1).max(100).optional(), cursor: z.string().regex(/^[a-f0-9]{24}$/i).optional() }),
+    history: z.strictObject({
+        limit: z.coerce.number().int().min(1).max(100).optional(),
+        cursor: z
+            .string()
+            .regex(/^[a-f0-9]{24}$/i)
+            .optional(),
+    }),
     activity: z.strictObject({ offset: z.coerce.number().int().min(-720).max(840).optional() }),
     session: z.strictObject({
-        exerciseId: text, requestId: z.uuid(), totalReps: reps,
+        exerciseId: text,
+        requestId: z.uuid(),
+        totalReps: reps,
         completedAt: z.iso.datetime().optional(),
         durationSeconds: z.number().int().positive().max(86_400),
         formScore: z.number().min(0).max(100).nullable(),

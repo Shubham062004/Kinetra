@@ -1,4 +1,4 @@
-import { angle, tilt, type Joint, type Point } from '../../../ml/geometry';
+import { angle, tilt, type Joint, type Point } from './geometry';
 
 export type Stage = 'up' | 'down';
 export type Direction = 'left' | 'right';

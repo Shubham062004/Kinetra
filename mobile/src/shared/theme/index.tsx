@@ -5,23 +5,23 @@ import { vars } from 'nativewind';
 import { DarkTheme, DefaultTheme, ThemeProvider as NavigationTheme } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import * as NavigationBar from 'expo-navigation-bar';
-import { storage } from '../../utils/storage';
-import { tokens } from './tokens';
+import { storage } from '@/shared/utils/storage';
+import { tokens } from '@/shared/theme/tokens';
 
-export const modes = ['Light', 'Dark', 'System'] as const;
-type Mode = (typeof modes)[number];
+import { type Mode, parseAppearance, resolveDark } from './appearance';
+export { modes } from './appearance';
+
 function usePreferences() {
   const [mode, setMode] = useState<Mode>('System');
   const [hydrated, setHydrated] = useState(false);
   const [error, setError] = useState<unknown>();
   const system = useColorScheme();
-  const dark = mode === 'Dark' || (mode === 'System' && system === 'dark');
+  const dark = resolveDark(mode, system);
   const colors = dark ? tokens.dark : tokens.light;
   useEffect(() => {
     async function restore() {
       const saved = (await AsyncStorage.getItem('appearance')) ?? (await storage.getItem('appearance'));
-      const choice = modes.find((m) => m === saved);
-      if (choice) setMode(choice);
+      setMode(parseAppearance(saved));
     }
     restore()
       .catch(setError)

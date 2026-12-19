@@ -1,8 +1,9 @@
+import { logger } from './logger';
 import { env } from '../config/env';
 
 export async function sendEmail(email: string, code: string) {
     if (!env.BREVO_API_KEY) {
-        if (env.NODE_ENV === 'development') console.log('Development reset code: ' + code);
+        if (env.NODE_ENV === 'development') logger.info('Development reset code: ' + code);
         return;
     }
     const htmlContent = `<div style="background:#090B0C;color:#F4F6F0;padding:32px;font-family:Arial,sans-serif">
@@ -18,7 +19,9 @@ export async function sendEmail(email: string, code: string) {
         signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
             sender: { email: env.MAIL_FROM_EMAIL, name: env.MAIL_FROM_NAME },
-            to: [{ email }], subject: 'Reset your Kinetra password', htmlContent,
+            to: [{ email }],
+            subject: 'Reset your Kinetra password',
+            htmlContent,
         }),
     });
     if (!response.ok) throw new Error('Email delivery failed');
