@@ -230,9 +230,23 @@ Base URL: `http://localhost:5000/api`
 | `PUT` | `/user/profile` | Update profile and goals |
 | `PATCH` | `/user/settings` | Update the notifications preference |
 | `GET` | `/diet` | Read the latest plan and saved preferences |
-| `PUT` | `/diet/preferences` | Save diet type, allergies and intermittent fasting |
-| `POST` | `/ai/diet/generate` | Generate and save a plan from the profile and preferences |
-| `POST` | `/ai/chat` | Send a message to the AI coach |
+| `PUT` | `/diet/preferences` | Save diet type, allergies, fasting, equation sex and activity level |
+| `POST` | `/diet/generate` | Generate and save meals. Returns the same plan, preferences and cooldown as GET |
+| `POST` | `/ai/chat` | Send a message (up to 1,000 characters) and up to ten prior turns |
+
+### Gemini setup and owner checks
+
+Set `GEMINI_API_KEY` in the backend environment and restart the server. Leave it unset to test the `AI_NOT_CONFIGURED` message on both generation endpoints. The optional `GEMINI_MODEL` defaults to [gemini-3.6-flash](https://aistudio.google.com/docs/models/gemini-3.6-flash). Check [pricing](https://aistudio.google.com/docs/pricing#gemini-3.6-flash) and [Google's data terms](https://aistudio.google.com/docs/terms#unpaid-services) before deployment. Use synthetic test accounts for free-tier trials. Use an appropriate paid service for personal data.
+
+The coach sends the current question, up to ten earlier messages, fitness measurements, dietary preferences and recent activity. Names, emails and authentication tokens are excluded from the profile context. The backend sets `store: false` for Gemini interactions. The last 50 messages are saved per account on the device. Each model attempt times out after 20 seconds, with one retry for transient failures or invalid output.
+
+Daily targets use the adult Mifflin-St Jeor equation with weight in kilograms, height in centimetres and age in years. The user selects an equation and activity setting. Activity factors are 1.2, 1.375, 1.55 and 1.725. The app adjusts the estimate by -300 kcal for loss, +250 kcal for gain or zero otherwise, with a 1,200 kcal floor. Target energy is split between protein (25%), fat (30%) and carbohydrates (the remainder). Generated meal totals and macros must match within 5%. Always review ingredients for allergies. Saved supplements are displayed separately. The model is only asked for meals.
+
+1. Run `npm test` in both `backend/` and `mobile/`. The automated tests require no Gemini key.
+2. Run `npm run dev` in `backend/`. Point `EXPO_PUBLIC_API_URL` at the reachable server with the `/api` suffix and run `npx expo start --go -c` in `mobile/`.
+3. Open Coach in Expo Go. Check keyboard visibility and Retry without a key. With a configured key, request a push workout, then tap Start Workout to open Setup.
+4. Try an unrelated question and a request for an extreme diet. Check the refusal, then reopen Coach and check history.
+5. Complete an adult test profile, save diet preferences, and generate meals. Reopen Diet to verify that the plan and one-hour countdown persist.
 
 The API returns `{ success: true, data }` on success and `{ success: false, error: { code, message } }` on failure. Deploy the updated mobile app alongside the API contract change. Build the backend from the full repository checkout so it can read the mobile exercise catalog.
 
