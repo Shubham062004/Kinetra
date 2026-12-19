@@ -1,28 +1,23 @@
-import { Request, Response, NextFunction } from 'express';
+import { Request, RequestHandler } from 'express';
+import User from '../models/User';
 import { verifyToken } from '../utils/jwt';
 
 export interface AuthRequest extends Request {
-    user?: any;
+    user?: { id: string };
 }
 
-export const protect = (req: AuthRequest, res: Response, next: NextFunction): void => {
-    let token;
-
-    if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-        try {
-            token = req.headers.authorization.split(' ')[1];
-            const decoded = verifyToken(token);
-            req.user = decoded;
-            next();
-        } catch (error) {
-            console.error('Not authorized, token failed');
-            res.status(401).json({ message: 'Not authorized, token failed' });
-            return;
-        }
+export const protect: RequestHandler = async (req, res, next) => {
+    const token = req.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
+    let identity;
+    try {
+        identity = token && verifyToken(token);
+    } catch {
+        identity = undefined;
     }
-
-    if (!token) {
-        res.status(401).json({ message: 'Not authorized, no token' });
+    if (!identity || !await User.exists({ _id: identity.id })) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
         return;
     }
+    Object.assign(req, { user: identity });
+    next();
 };

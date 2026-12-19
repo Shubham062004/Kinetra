@@ -1,9 +1,7 @@
 import mongoose from 'mongoose';
-import dotenv from 'dotenv';
 import Exercise from './src/models/Exercise';
 import connectDB from './src/config/db';
 
-dotenv.config();
 
 const exercises = [
   {

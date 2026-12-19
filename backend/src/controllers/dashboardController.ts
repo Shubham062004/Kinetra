@@ -7,11 +7,11 @@ import * as dashboardService from '../services/dashboardService';
 // @access  Private
 export const getDashboardSummary = async (req: AuthRequest, res: Response) => {
     try {
-        const userId = req.user.id;
+        const userId = req.user!.id;
         const summary = await dashboardService.getDashboardSummary(userId);
         res.status(200).json({ success: true, data: summary });
     } catch (error: any) {
-        console.error('Error fetching dashboard summary:', error);
+
         res.status(500).json({ success: false, message: 'Server error fetching dashboard summary' });
     }
 };
@@ -24,7 +24,7 @@ export const getQuickWorkouts = async (req: AuthRequest, res: Response) => {
         const workouts = await dashboardService.getQuickWorkouts();
         res.status(200).json({ success: true, data: workouts });
     } catch (error: any) {
-        console.error('Error fetching quick workouts:', error);
+
         res.status(500).json({ success: false, message: 'Server error fetching quick workouts' });
     }
 };

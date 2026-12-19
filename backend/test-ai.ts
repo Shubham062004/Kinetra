@@ -1,7 +1,5 @@
-import { config } from 'dotenv';
 import { generateChatResponse } from './src/services/aiService';
 
-config();
 
 async function test() {
     try {

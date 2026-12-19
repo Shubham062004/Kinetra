@@ -1,8 +1,18 @@
 import User, { IUser } from '../models/User';
-import bcrypt from 'bcryptjs';
+
+
+// Earlier versions saved addresses without normalizing case. Prefer an exact match
+// if historical accounts differ only by case, and never merge those accounts.
+export async function resolveEmail(input: string): Promise<string> {
+    const matches = await User.find({ email: input })
+        .collation({ locale: 'en', strength: 2 })
+        .select('email').limit(2).lean();
+    if (matches.length === 1) return matches[0].email;
+    return matches.find(user => user.email === input)?.email ?? input.toLowerCase();
+}
 
 export const findUserByEmail = async (email: string): Promise<IUser | null> => {
-    return User.findOne({ email });
+    return User.findOne({ email: await resolveEmail(email) });
 };
 
 export const createUser = async (data: any): Promise<IUser> => {
@@ -15,38 +25,4 @@ export const createUser = async (data: any): Promise<IUser> => {
         weight: data.weight,
         fitness_goal: data.goal,
     });
-};
-
-export const saveOtp = async (email: string, otpCode: string, expiresInMinutes: number): Promise<IUser | null> => {
-    const expiresAt = new Date(Date.now() + expiresInMinutes * 60 * 1000);
-    return User.findOneAndUpdate(
-        { email },
-        { otp_code: otpCode, otp_expires_at: expiresAt },
-        { new: true }
-    );
-};
-
-export const verifyUserOtp = async (email: string, otpCode: string): Promise<boolean> => {
-    const user = await User.findOne({ email });
-    
-    if (!user || user.otp_code !== otpCode || !user.otp_expires_at) {
-        return false;
-    }
-    
-    if (new Date() > user.otp_expires_at) {
-        return false;
-    }
-    
-    return true;
-};
-
-export const resetUserPassword = async (email: string, newPassword: string): Promise<IUser | null> => {
-    const user = await User.findOne({ email });
-    if (!user) return null;
-    
-    user.password = newPassword; // Mongoose hashes automatically via pre-save hook
-    user.otp_code = undefined;
-    user.otp_expires_at = undefined;
-    await user.save();
-    return user;
 };

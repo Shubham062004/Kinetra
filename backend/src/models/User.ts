@@ -1,4 +1,5 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
+import { hashPassword } from '../utils/hashPassword';
 import bcrypt from 'bcryptjs';
 
 export interface IUser extends Document {
@@ -10,6 +11,8 @@ export interface IUser extends Document {
   weight?: number;
   fitness_goal?: string;
   otp_code?: string;
+  otp_attempts?: number;
+  otp_sent_at?: Date;
   otp_expires_at?: Date;
   createdAt: Date;
   matchPassword(enteredPassword: string): Promise<boolean>;
@@ -26,6 +29,7 @@ const UserSchema = new Schema<IUser>({
       unique: true,
   },
   password: {
+      select: false,
       type: String,
       required: true,
   },
@@ -33,12 +37,23 @@ const UserSchema = new Schema<IUser>({
   height: Number,
   weight: Number,
   fitness_goal: String,
-  otp_code: String,
-  otp_expires_at: Date,
+  otp_code: { type: String, select: false },
+  otp_expires_at: { type: Date, select: false },
+  otp_attempts: { type: Number, select: false },
+  otp_sent_at: { type: Date, select: false },
   createdAt: {
       type: Date,
       default: Date.now,
   },
+});
+
+UserSchema.set('toJSON', {
+    transform(_doc, result) {
+        for (const key of ['password', 'otp_code', 'otp_attempts', 'otp_sent_at', 'otp_expires_at']) {
+            Reflect.deleteProperty(result, key);
+        }
+        return result;
+    },
 });
 
 // Hash password before saving
@@ -46,8 +61,7 @@ UserSchema.pre('save', async function () {
   if (!this.isModified('password') || !this.password) {
       return;
   }
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
+  this.password = await hashPassword(this.password);
 });
 
 // Compare entered password with hashed password
