@@ -1,5 +1,16 @@
+import { useTheme } from '../../src/shared/theme';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { z } from 'zod';
@@ -21,19 +32,27 @@ type Message = z.infer<typeof row>;
 function asTurn(message: Message): ChatTurn {
   if (message.role === 'user') return message;
   const { reply } = message;
-  const extra = reply.type === 'workout_plan' ? reply.items.map(item =>
-    item.exerciseId + ' ' + item.sets + 'x' + item.reps).join(', ')
-    : reply.type === 'diet_summary' ? [reply.targets.calories + ' kcal', reply.targets.protein + 'g protein',
-      reply.targets.carbs + 'g carbs', reply.targets.fats + 'g fat'].join(', ') : '';
+  const extra =
+    reply.type === 'workout_plan'
+      ? reply.items.map((item) => item.exerciseId + ' ' + item.sets + 'x' + item.reps).join(', ')
+      : reply.type === 'diet_summary'
+        ? [
+            reply.targets.calories + ' kcal',
+            reply.targets.protein + 'g protein',
+            reply.targets.carbs + 'g carbs',
+            reply.targets.fats + 'g fat',
+          ].join(', ')
+        : '';
   return { role: 'assistant', content: (reply.message + ' ' + extra).trim().slice(0, 1000) };
 }
 
 export default function CoachScreen() {
-  const id = useAuthStore(state => state.user?.id);
+  const id = useAuthStore((state) => state.user?.id);
   return id ? <AccountChat key={id} userId={id} /> : <Loading />;
 }
 
 function AccountChat({ userId }: { userId: string }) {
+  const t = useTheme();
   const { top, bottom } = useSafeAreaInsets();
   const history = useMemo(() => historyStore(storage, userId), [userId]);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -47,19 +66,27 @@ function AccountChat({ userId }: { userId: string }) {
 
   useEffect(() => {
     let active = true;
-    history.read().then(saved => {
-      if (!active) return;
-      const rows = z.array(row).parse(saved);
-      setMessages(rows);
-      if (rows.at(-1)?.role === 'user') setError('No answer was saved. Try again.');
-    }).catch(() => {
-      if (active) setNotice('Could not read chat history on this device.');
-    }).finally(() => { if (active) setLoaded(true); });
-    return () => { active = false; };
+    history
+      .read()
+      .then((saved) => {
+        if (!active) return;
+        const rows = z.array(row).parse(saved);
+        setMessages(rows);
+        if (rows.at(-1)?.role === 'user') setError('No answer was saved. Try again.');
+      })
+      .catch(() => {
+        if (active) setNotice('Could not read chat history on this device.');
+      })
+      .finally(() => {
+        if (active) setLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
   }, [history]);
 
   function append(message: Message) {
-    setMessages(current => [...current, message].slice(-50));
+    setMessages((current) => [...current, message].slice(-50));
     void history.append(message).catch(() => setNotice('Could not save this message on the device.'));
   }
 
@@ -87,44 +114,103 @@ function AccountChat({ userId }: { userId: string }) {
 
   const last = messages.at(-1);
   const scroll = () => list.current?.scrollToEnd({ animated: false });
-  return <KeyboardAvoidingView className="flex-1 bg-slate-50 dark:bg-slate-900"
-    behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Math.max(top, 40)}>
-    <View className="px-5 py-3 gap-1">
-      <Text className="text-2xl font-bold text-slate-900 dark:text-white">Kinetra Coach</Text>
-      <Detail>Fitness, nutrition and recovery</Detail>
-    </View>
-    <FlatList ref={list} style={{ flex: 1 }} data={messages} keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ gap: 16, padding: 16 }} onLayout={scroll} onContentSizeChange={scroll}
-      keyExtractor={(_, index) => String(index)}
-      ListEmptyComponent={loaded ? <Detail>Choose a prompt or ask about your training. Gemini uses your recent chat, fitness profile and activity. Leave out identifying details.</Detail> : <Loading />}
-      renderItem={({ item }) => item.role === 'assistant' ? <CoachAnswer reply={item.reply} /> :
-        <View className="self-end max-w-[86%] rounded-2xl bg-[#151A17] px-4 py-3">
-          <Text className="text-base text-[#F4F6F0]">{item.content}</Text>
-        </View>}
-      ListFooterComponent={typing ? <View className="flex-row items-center gap-2">
-        <ActivityIndicator color="#4D7A00" /><Detail>Coach is typing...</Detail>
-      </View> : error && last?.role === 'user' ? <View className="rounded-xl p-4 gap-3 bg-red-50 dark:bg-red-950">
-        <Text accessibilityRole="alert" className="text-red-800 dark:text-red-200">{error}</Text>
-        <Button title="Retry" onPress={() => void send(last.content, true)} />
-      </View> : null} />
-    <View style={{ paddingBottom: Math.max(10, bottom) }} className="gap-2 px-3 pt-2">
-      {!!notice && <Detail>{notice}</Detail>}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ gap: 8 }} style={{ flexGrow: 0 }}>
-        {chips.map(chip => <Pressable key={chip} accessibilityRole="button" disabled={!loaded || typing}
-          onPress={() => void send(chip)} className="rounded-full px-3 py-2 bg-slate-200 dark:bg-slate-700">
-          <Text className="font-medium text-slate-900 dark:text-white">{chip}</Text>
-        </Pressable>)}
-      </ScrollView>
-      <View className="flex-row items-end gap-2">
-        <TextInput accessibilityLabel="Ask the coach" multiline maxLength={1000} value={draft} onChangeText={setDraft}
-          placeholder="Ask the coach" placeholderTextColor="#64748b"
-          className="flex-1 min-h-[48px] max-h-28 px-4 py-3 text-base rounded-2xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white" />
-        <Pressable accessibilityLabel="Send" accessibilityRole="button" onPress={() => void send(draft)}
-          disabled={!loaded || typing || !draft.trim()} className="p-3 bg-[#C1FA49] rounded-2xl disabled:opacity-40">
-          <MaterialIcons name="arrow-upward" size={24} color="#090B0C" />
-        </Pressable>
+  return (
+    <KeyboardAvoidingView
+      className="flex-1 bg-background"
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Math.max(top, 40)}
+    >
+      <View className="px-5 py-3 gap-1">
+        <Text className="text-2xl font-bold text-text">Kinetra Coach</Text>
+        <Detail>Fitness, nutrition and recovery</Detail>
       </View>
-    </View>
-  </KeyboardAvoidingView>;
+      <FlatList
+        ref={list}
+        style={{ flex: 1 }}
+        data={messages}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ gap: 16, padding: 16 }}
+        onLayout={scroll}
+        onContentSizeChange={scroll}
+        keyExtractor={(_, index) => String(index)}
+        ListEmptyComponent={
+          loaded ? (
+            <Detail>
+              Choose a prompt or ask about your training. Gemini uses your recent chat, fitness profile and
+              activity. Leave out identifying details.
+            </Detail>
+          ) : (
+            <Loading />
+          )
+        }
+        renderItem={({ item }) =>
+          item.role === 'assistant' ? (
+            <CoachAnswer reply={item.reply} />
+          ) : (
+            <View className="self-end max-w-[86%] rounded-card bg-surface px-4 py-3">
+              <Text className="font-body text-base text-text">{item.content}</Text>
+            </View>
+          )
+        }
+        ListFooterComponent={
+          typing ? (
+            <View className="flex-row items-center gap-2">
+              <ActivityIndicator color={t.accent} />
+              <Detail>Coach is typing...</Detail>
+            </View>
+          ) : error && last?.role === 'user' ? (
+            <View className="rounded-xl p-4 gap-3 bg-raised">
+              <Text accessibilityRole="alert" className="text-danger">
+                {error}
+              </Text>
+              <Button title="Retry" onPress={() => void send(last.content, true)} />
+            </View>
+          ) : null
+        }
+      />
+      <View style={{ paddingBottom: Math.max(10, bottom) }} className="gap-2 px-3 pt-2">
+        {!!notice && <Detail>{notice}</Detail>}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ gap: 8 }}
+          style={{ flexGrow: 0 }}
+        >
+          {chips.map((chip) => (
+            <Pressable
+              key={chip}
+              accessibilityRole="button"
+              disabled={!loaded || typing}
+              onPress={() => void send(chip)}
+              className="min-h-[48px] justify-center rounded-full px-3 py-2 bg-raised"
+            >
+              <Text className="font-medium text-text">{chip}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+        <View className="flex-row items-end gap-2">
+          <TextInput
+            accessibilityLabel="Ask the coach"
+            multiline
+            maxLength={1000}
+            value={draft}
+            onChangeText={setDraft}
+            placeholder="Ask the coach"
+            placeholderTextColor={t.muted}
+            className="flex-1 min-h-[48px] max-h-28 px-4 py-3 text-base rounded-card bg-surface text-text"
+          />
+          <Pressable
+            accessibilityLabel="Send"
+            accessibilityRole="button"
+            onPress={() => void send(draft)}
+            disabled={!loaded || typing || !draft.trim()}
+            className="p-3 bg-volt rounded-card disabled:opacity-40"
+          >
+            <MaterialIcons name="arrow-upward" size={24} color={t.ink} />
+          </Pressable>
+        </View>
+      </View>
+    </KeyboardAvoidingView>
+  );
 }

@@ -1,26 +1,12 @@
-/** @type {import('tailwindcss').Config} */
-module.exports = {
-  content: ["./app/**/*.{js,jsx,ts,tsx}", "./components/**/*.{js,jsx,ts,tsx}", "./src/features/workout/**/*.tsx"],
-  presets: [require("nativewind/preset")],
-  theme: {
-    extend: {
-      colors: {
-        "primary": "#0df20d",
-        "background-light": "#f5f7f8",
-        "background-dark": "#101922",
-        "secondary-dark": "#1b2531",
-      },
-      fontFamily: {
-        "display": ["Lexend", "sans-serif"]
-      },
-      borderRadius: {
-        "DEFAULT": "0.25rem",
-        "lg": "0.5rem",
-        "xl": "0.75rem",
-        "2xl": "1rem",
-        "full": "9999px"
-      }
-    },
-  },
-  plugins: [],
+const {tokens}=require('jiti')(__filename)('./src/shared/theme/tokens.ts');
+module.exports={
+ content:['./app/**/*.{ts,tsx}','./components/**/*.{ts,tsx}','./src/**/*.tsx'],
+ presets:[require('nativewind/preset')],
+ theme:{extend:{
+ colors:{...Object.fromEntries(Object.keys(tokens.dark).map(k=>[k,'var(--'+k+')'])),volt:tokens.volt,ink:tokens.ink},
+ fontFamily:Object.fromEntries(Object.entries(tokens.font).map(([k,v])=>[k,[v]])),
+ borderRadius:Object.fromEntries(Object.entries(tokens.radius).map(([k,v])=>[k,v+'px'])),
+ spacing:Object.fromEntries(tokens.spacing.map(n=>[n/4,n+'px'])),
+ fontSize:Object.fromEntries(Object.entries(tokens.type).map(([k,v])=>[k,v+'px']))
+ }}
 };
