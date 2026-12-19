@@ -17,7 +17,7 @@
       },
       "credentialsSource": "remote",
       "environment": "preview",
-      "autoIncrement": "versionCode"
+      "autoIncrement": true
     },
     "production": {
       "autoIncrement": true,
