@@ -1,47 +1,25 @@
 import { useMutation } from '@tanstack/react-query';
 import { authService } from '../services/authService';
 import { useAuthStore } from '../store/authStore';
-import { useRouter } from 'expo-router';
 
 export const useAuth = () => {
   const setAuth = useAuthStore((state) => state.setAuth);
   const logoutStore = useAuthStore((state) => state.logout);
-  const router = useRouter();
 
   const loginMutation = useMutation({
     mutationFn: authService.login,
-    onSuccess: (data) => {
-      setAuth(data.user, data.token);
-      router.replace('/(tabs)');
-    },
+    onSuccess: data => setAuth(data.user, data.token),
   });
 
   const registerMutation = useMutation({
     mutationFn: authService.register,
-    onSuccess: (data) => {
-      setAuth(data.user, data.token);
-      router.replace('/(tabs)');
-    },
+    onSuccess: data => setAuth(data.user, data.token),
   });
 
   const googleLoginMutation = useMutation({
     mutationFn: authService.googleAuth,
-    onSuccess: (data) => {
-      setAuth(data.user, data.token);
-      router.replace('/(tabs)');
-    },
+    onSuccess: data => setAuth(data.user, data.token),
   });
-
-  const logout = async () => {
-    try {
-      await authService.logout();
-    } catch (e) {
-      console.error('Logout error', e);
-    } finally {
-      await logoutStore();
-      router.replace('/login' as any);
-    }
-  };
 
   return {
     login: loginMutation.mutateAsync,
@@ -52,6 +30,6 @@ export const useAuth = () => {
     registerError: registerMutation.error,
     googleLogin: googleLoginMutation.mutateAsync,
     isGoogleLoggingIn: googleLoginMutation.isPending,
-    logout,
+    logout: logoutStore,
   };
 };

@@ -6,7 +6,8 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import 'react-native-reanimated';
 import '../global.css';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from '../src/store/queryClient';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { useAuthStore } from '../src/store/authStore';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -16,29 +17,27 @@ import { entryFonts } from '../constants/entryTheme';
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient();
-
-function useProtectedRoute(user: any, isLoading: boolean) {
-  const segments = useSegments();
+function useProtectedRoute(authenticated: boolean, isLoading: boolean) {
+  const [route] = useSegments();
   const router = useRouter();
   const navigationState = useRootNavigationState();
+  const loginRequired = useAuthStore(state => state.loginRequired);
+  const redirecting = React.useRef(false);
 
   useEffect(() => {
-    if (!navigationState?.key || isLoading) return; // Wait until root layout mounts and auth is loaded
-
-    const inTabsGroup = segments[0] === '(tabs)';
-    
-    // Check if user is on authentication pages
-    const isAuthPage = ['login', 'signup', 'verify-otp', 'onboarding1', 'index'].includes(segments[0] || '');
-
-    if (!user && inTabsGroup) {
-      // If not authenticated and trying to access tabs, redirect to login
-      router.replace('/login' as any);
-    } else if (user && isAuthPage) {
-      // If authenticated and on auth pages, redirect to tabs
-      router.replace('/(tabs)');
+    if (!navigationState?.key || isLoading) return;
+    const publicPage = !route || ['login', 'signup', 'forgot-password', 'verify-otp', 'reset-password', 'onboarding1'].includes(route);
+    if (!authenticated && (loginRequired || !publicPage) && route !== 'login') {
+      if (!redirecting.current) {
+        redirecting.current = true;
+        router.replace('/login');
+      }
+      return;
     }
-  }, [user, segments, navigationState?.key, isLoading, router]);
+    redirecting.current = false;
+    if (route === 'login' && loginRequired) useAuthStore.setState({ loginRequired: false });
+    if (authenticated && publicPage) router.replace('/(tabs)');
+  }, [authenticated, route, navigationState?.key, isLoading, loginRequired, router]);
 }
 
 export default function RootLayout() {

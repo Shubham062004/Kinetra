@@ -12,10 +12,6 @@ export const authService = {
     return response.data;
   },
 
-  logout: async (): Promise<void> => {
-    await axiosClient.post('auth/logout');
-  },
-
   googleAuth: async (idToken: string): Promise<AuthResponse> => {
     const response = await axiosClient.post('auth/google', { idToken });
     return response.data;

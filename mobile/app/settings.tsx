@@ -18,7 +18,6 @@ export default function Settings() {
   const handleLogout = async () => {
     try {
       await logout();
-      router.replace('/login');
     } catch (e) {
       Alert.alert('Error', 'Failed to log out');
     }
@@ -31,7 +30,6 @@ export default function Settings() {
         try {
           await deleteAccount();
           await logout();
-          router.replace('/login');
         } catch (e) {
           Alert.alert('Error', 'Failed to delete account');
         }

@@ -48,6 +48,6 @@ export const useProfile = () => {
     updateProfile: updateProfileMutation.mutate,
     isUpdatingProfile: updateProfileMutation.isPending,
     updateSettings: updateSettingsMutation.mutate,
-    deleteAccount: deleteAccountMutation.mutate,
+    deleteAccount: deleteAccountMutation.mutateAsync,
   };
 };
