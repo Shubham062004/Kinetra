@@ -1,32 +1,27 @@
-import { Request, Response } from 'express';
-import { z } from 'zod';
-import { env } from '../config/env';
-import { generateChatResponse } from '../services/aiService';
+import { Response } from 'express';
+import { AuthRequest } from '../middleware/authMiddleware';
+import User from '../models/User';
+import { coach } from '../services/aiService';
+import { aiFailure, requireKey } from '../services/gemini';
+import { getActivity } from '../services/workoutService';
 import { fail, send } from '../utils/respond';
 
-const workout = z.array(z.object({ exercise: z.string(), sets: z.number(), reps: z.number() }));
-const diet = z.array(z.object({ meal: z.string(), calories: z.number() }));
-
-export async function handleAIChat(req: Request, res: Response) {
-    if (!env.GEMINI_API_KEY) return fail(res, 503, 'AI_UNAVAILABLE', 'AI coaching is unavailable.');
+export async function handleAIChat(req: AuthRequest, res: Response) {
     try {
-        const response = await generateChatResponse(req.body.message);
-        const block = response.match(/\{[\s\S]*\}/);
-        let workoutPlan: z.infer<typeof workout> = [];
-        let dietPlan: z.infer<typeof diet> = [];
-        let message = response.trim();
-        if (block) {
-            try {
-                const parsed = JSON.parse(block[0]);
-                if (parsed.type === 'workout_plan') workoutPlan = workout.parse(parsed.plan);
-                if (parsed.type === 'diet_plan') dietPlan = diet.parse(parsed.plan);
-                if (workoutPlan.length || dietPlan.length) message = response.replace(block[0], '').trim();
-            } catch {
-                // Plain-text replies may contain braces.
-            }
-        }
-        return send(res, { message, workoutPlan, dietPlan });
-    } catch {
-        return fail(res, 502, 'AI_FAILED', 'Could not reach the AI coach.');
+        requireKey();
+        const [user, stats] = await Promise.all([
+            User.findById(req.user!.id).select('age weight height fitness_goal dietPreferences').lean(),
+            getActivity(req.user!.id, req.body.offset ?? 0),
+        ]);
+        if (!user) return fail(res, 404, 'USER_MISSING', 'User not found.');
+        const preferences = user.dietPreferences;
+        return send(res, await coach(req.body, {
+            age: user.age, weight: user.weight, height: user.height, goal: user.fitness_goal,
+            dietType: preferences?.dietType, allergies: preferences?.allergies ?? [],
+            intermittentFasting: preferences?.intermittentFasting ?? false,
+            recentWeek: stats.week, streak: stats.streak,
+        }));
+    } catch (error) {
+        return aiFailure(res, error);
     }
 }

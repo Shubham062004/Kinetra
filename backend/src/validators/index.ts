@@ -25,8 +25,17 @@ export const schemas = {
     verify: z.strictObject({ email, otp }),
     reset: z.strictObject({ email, otp, newPassword: password }),
     google: z.strictObject({ idToken: z.string().min(1).max(8192) }),
-    chat: z.strictObject({ message: z.string().trim().min(1).max(4000) }),
-    preferences: z.strictObject({ dietType: text.optional(), allergies: z.array(text).max(30), intermittentFasting: z.boolean() }),
+    chat: z.strictObject({
+        message: z.string().trim().min(1).max(1000),
+        history: z.array(z.strictObject({
+            role: z.enum(['user', 'assistant']), content: z.string().trim().min(1).max(1000),
+        })).max(10).default([]),
+        offset: z.int().min(-720).max(840).optional(),
+    }),
+    preferences: z.strictObject({
+        dietType: text.optional(), allergies: z.array(text).max(30), intermittentFasting: z.boolean(),
+        equationSex: z.enum(['female', 'male']).optional(), activity: z.enum(['low', 'light', 'moderate', 'high']).optional(),
+    }),
     profile: z.strictObject({ name: text, ...measurements, primaryGoal: text, weeklyCommitment: z.number().int().min(1).max(7) }).partial().refine(nonEmpty),
     settings: z.strictObject({ notifications: z.boolean() }),
     catalog: z.strictObject({ search: z.string().max(150).optional() }),
