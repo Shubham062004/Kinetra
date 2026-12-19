@@ -1,3 +1,4 @@
+import { env } from '../config/env';
 import transporter from '../config/mailer';
 
 export const generateOtp = (): string => {
@@ -6,7 +7,7 @@ export const generateOtp = (): string => {
 
 export const sendOtpEmail = async (email: string, otp: string): Promise<void> => {
     const mailOptions = {
-        from: process.env.EMAIL_USER || 'noreply@astrafit.com',
+        from: env.EMAIL_USER || 'noreply@astrafit.com',
         to: email,
         subject: 'AstraFit Password Reset',
         text: `Your OTP code is ${otp}.\n\nThis code will expire in 10 minutes.`,
@@ -23,7 +24,7 @@ export const sendOtpEmail = async (email: string, otp: string): Promise<void> =>
         console.error('--------------------------------');
         
         // In development, we don't want to crash the request just because email failed
-        if (process.env.NODE_ENV === 'production') {
+        if (env.NODE_ENV === 'production') {
             throw new Error('Could not send email');
         }
     }

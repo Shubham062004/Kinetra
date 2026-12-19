@@ -1,3 +1,4 @@
+import { env } from '../config/env';
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { findUserByEmail, createUser, saveOtp, verifyUserOtp, resetUserPassword } from '../services/authService';
@@ -174,7 +175,7 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
 };
 
 import { OAuth2Client } from 'google-auth-library';
-const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+const client = new OAuth2Client(env.GOOGLE_CLIENT_ID);
 
 export const googleAuth = async (req: Request, res: Response): Promise<void> => {
     try {
@@ -187,7 +188,7 @@ export const googleAuth = async (req: Request, res: Response): Promise<void> => 
 
         const ticket = await client.verifyIdToken({
             idToken,
-            audience: process.env.GOOGLE_CLIENT_ID,
+            audience: env.GOOGLE_CLIENT_ID,
         });
         
         const payload = ticket.getPayload();

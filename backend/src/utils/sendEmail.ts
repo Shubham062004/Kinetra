@@ -1,3 +1,4 @@
+import { env } from '../config/env';
 import nodemailer from 'nodemailer';
 
 interface EmailOptions {
@@ -9,17 +10,17 @@ interface EmailOptions {
 const sendEmail = async (options: EmailOptions): Promise<void> => {
     // Create a transporter
     const transporter = nodemailer.createTransport({
-        host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-        port: parseInt(process.env.EMAIL_PORT || '587', 10),
+        host: env.EMAIL_HOST || 'smtp.gmail.com',
+        port: parseInt(env.EMAIL_PORT || '587', 10),
         auth: {
-            user: process.env.EMAIL_USER,
-            pass: process.env.EMAIL_PASS,
+            user: env.EMAIL_USER,
+            pass: env.EMAIL_PASS,
         },
     });
 
     // Configure the email options
     const mailOptions = {
-        from: `AstraFit <${process.env.EMAIL_USER}>`,
+        from: `AstraFit <${env.EMAIL_USER}>`,
         to: options.email,
         subject: options.subject,
         text: options.message,
