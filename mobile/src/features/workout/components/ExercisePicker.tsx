@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
-import { MaterialIcons } from '@expo/vector-icons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Button, Card, DataScreen, Detail, Field, Label, EmptyState } from '@/shared/ui/DataScreen';
 import { exercises } from '@/features/workout/config/exerciseConfig';
 import { useTheme } from '@/shared/theme';

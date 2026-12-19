@@ -11,19 +11,14 @@ import {
   View,
   type TextInputProps,
 } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useRouter, useSegments } from 'expo-router';
 import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '@/shared/theme';
 
 type Content = { children: ReactNode };
 export function DataScreen({ title, children, action }: { title: string; action?: ReactNode } & Content) {
-  const t = useTheme(),
-    router = useRouter();
-  const segments = useSegments() as string[];
-  const back =
-    (router.canGoBack() || ['settings','edit-profile'].includes(segments.at(-1) ?? '')) &&
-    !['(tabs)', 'start', 'index', 'onboarding1', 'workouts', 'progress', 'ai-chatbot'].includes(segments.at(-1) ?? 'index');
+  const t = useTheme();
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: t.background }}
@@ -40,30 +35,7 @@ export function DataScreen({ title, children, action }: { title: string; action?
           alignSelf: 'center',
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          {back && (
-            <Pressable
-              accessibilityLabel="Back"
-              onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)')}
-              style={{ width: 48, height: 48, justifyContent: 'center' }}
-            >
-              <MaterialIcons name="arrow-back" color={t.text} size={26} />
-            </Pressable>
-          )}
-          <Text
-            accessibilityRole="header"
-            style={{
-              flex: 1,
-              color: t.text,
-              fontFamily: t.font.display,
-              fontSize: t.type.heading,
-              textTransform: 'uppercase',
-            }}
-          >
-            {title}
-          </Text>
-          {action}
-        </View>
+        <ScreenTitle title={title} action={action} />
         {children}
       </ScrollView>
     </KeyboardAvoidingView>
@@ -347,9 +319,46 @@ export function Toggle(props: SwitchProps) {
   return (
     <Switch
       hitSlop={10}
-      trackColor={{false:t.border,true:t.volt}}
+      trackColor={{ false: t.border, true: t.volt }}
       thumbColor={props.value ? t.ink : t.muted}
       {...props}
     />
+  );
+}
+
+export function ScreenTitle({ title, action }: { title: string; action?: ReactNode }) {
+  const t = useTheme(),
+    router = useRouter();
+  const segments = useSegments() as string[];
+  const back =
+    (router.canGoBack() || ['settings', 'edit-profile'].includes(segments.at(-1) ?? '')) &&
+    !['(tabs)', 'start', 'index', 'onboarding1', 'workouts', 'progress', 'ai-chatbot'].includes(
+      segments.at(-1) ?? 'index',
+    );
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      {back && (
+        <Pressable
+          accessibilityLabel="Back"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+          style={{ width: 48, height: 48, justifyContent: 'center' }}
+        >
+          <MaterialIcons name="arrow-back" color={t.text} size={26} />
+        </Pressable>
+      )}
+      <Text
+        accessibilityRole="header"
+        style={{
+          flex: 1,
+          color: t.text,
+          fontFamily: t.font.display,
+          fontSize: t.type.heading,
+          textTransform: 'uppercase',
+        }}
+      >
+        {title}
+      </Text>
+      {action}
+    </View>
   );
 }

@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MaterialIcons } from '@expo/vector-icons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { z } from 'zod';
 import { aiService, type ChatTurn } from '@/features/coach/services/aiService';
 import { chat } from '@/shared/api/contracts';
@@ -126,6 +126,9 @@ function AccountChat({ userId }: { userId: string }) {
       </View>
       <FlatList
         ref={list}
+        initialNumToRender={12}
+        maxToRenderPerBatch={8}
+        windowSize={7}
         style={{ flex: 1 }}
         data={messages}
         keyboardShouldPersistTaps="handled"

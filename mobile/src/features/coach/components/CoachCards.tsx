@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
 import { Button, Card, Detail, Label } from '@/shared/ui/DataScreen';
@@ -33,7 +34,7 @@ export function Targets({ values }: { values: Pick<DietPlan, 'calories' | 'prote
   );
 }
 
-export function CoachAnswer({ reply }: { reply: CoachReply }) {
+export const CoachAnswer = memo(function CoachAnswer({ reply }: { reply: CoachReply }) {
   const router = useRouter();
   const items =
     reply.type === 'workout_plan'
@@ -76,4 +77,4 @@ export function CoachAnswer({ reply }: { reply: CoachReply }) {
       <Guidance />
     </View>
   );
-}
+});

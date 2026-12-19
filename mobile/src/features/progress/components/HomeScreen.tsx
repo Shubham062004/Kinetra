@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { Pressable, View, Text } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import {
   Avatar,
   Card,
