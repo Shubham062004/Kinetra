@@ -1,5 +1,5 @@
 export type {
-  ActivitySummary, ApiResponse, DietPlan, DietPreferences, HistoryPage, Profile as User,
+  ActivitySummary, ApiResponse, CoachReply, DietPlan, DietPreferences, HistoryPage, Profile as User,
   WorkoutEntry, WorkoutTotals,
 } from '../../../backend/src/shared/data';
 

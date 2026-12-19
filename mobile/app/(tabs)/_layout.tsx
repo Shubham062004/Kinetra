@@ -2,7 +2,6 @@ import { Tabs } from 'expo-router';
 import React from 'react';
 import { useColorScheme, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { Colors } from '@/constants/theme';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
@@ -60,7 +59,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="ai-chatbot"
         options={{
-          title: 'Chat',
+          title: 'Coach',
+          tabBarHideOnKeyboard: true,
           tabBarIcon: ({ color }) => <MaterialIcons name="chat" size={28} color={color} />,
         }}
       />
