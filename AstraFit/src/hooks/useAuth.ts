@@ -24,14 +24,6 @@ export const useAuth = () => {
     },
   });
 
-  const verifyOtpMutation = useMutation({
-    mutationFn: authService.verifyOtp,
-    onSuccess: (data) => {
-      setAuth(data.user, data.token);
-      router.replace('/(tabs)');
-    },
-  });
-
   const googleLoginMutation = useMutation({
     mutationFn: authService.googleAuth,
     onSuccess: (data) => {
@@ -58,8 +50,6 @@ export const useAuth = () => {
     register: registerMutation.mutateAsync,
     isRegistering: registerMutation.isPending,
     registerError: registerMutation.error,
-    verifyOtp: verifyOtpMutation.mutateAsync,
-    isVerifying: verifyOtpMutation.isPending,
     googleLogin: googleLoginMutation.mutateAsync,
     isGoogleLoggingIn: googleLoginMutation.isPending,
     logout,

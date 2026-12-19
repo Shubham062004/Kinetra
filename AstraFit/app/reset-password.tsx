@@ -1,3 +1,4 @@
+import { OtpInput, useResetCode } from '../components/OtpInput';
 import React, { useState } from 'react';
 import {
     View,
@@ -7,6 +8,7 @@ import {
     StyleSheet,
     SafeAreaView,
     KeyboardAvoidingView,
+    ScrollView,
     Platform,
     Alert,
 } from 'react-native';
@@ -18,7 +20,13 @@ export default function ResetPasswordScreen() {
     const router = useRouter();
     const params = useLocalSearchParams();
     const email = params.email as string || '';
-    const otp = params.otp as string || '';
+    const [otp, setOtp] = useState(() => {
+        const pending = useResetCode.getState();
+        return pending.email === email ? pending.code : '';
+    });
+    React.useEffect(() => {
+        useResetCode.setState({ email: '', code: '' });
+    }, []);
 
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -29,7 +37,7 @@ export default function ResetPasswordScreen() {
     const hasOneNumber = /[0-9]/.test(newPassword);
 
     const handleResetPassword = async () => {
-        if (!newPassword || !confirmPassword) {
+        if (otp.length !== 6 || !newPassword || !confirmPassword) {
             Alert.alert("Error", "Please fill in all fields.");
             return;
         }
@@ -70,7 +78,6 @@ export default function ResetPasswordScreen() {
                 }
             ]);
         } catch (error: any) {
-            console.error(error);
             Alert.alert("Error", error.response?.data?.message || "Invalid or expired OTP.");
         } finally {
             setIsLoading(false);
@@ -87,14 +94,14 @@ export default function ResetPasswordScreen() {
             </View>
 
             <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-                <View style={styles.container}>
+                <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
                     <Text style={styles.title}>Reset Password</Text>
                     <Text style={styles.description}>
                         Create a new secure password for your account
                     </Text>
 
                     <View style={styles.card}>
-                        {/* New Password */}
+                        <OtpInput value={otp} onChange={setOtp} />
                         <View style={styles.inputGroup}>
                             <Text style={styles.label}>New Password</Text>
                             <View style={styles.inputWrapper}>
@@ -151,7 +158,7 @@ export default function ResetPasswordScreen() {
                     <View style={styles.footerContainer}>
                         <Text style={styles.footerText}>Having trouble? <Text style={styles.footerLink}>Contact Support</Text></Text>
                     </View>
-                </View>
+                </ScrollView>
             </KeyboardAvoidingView>
         </SafeAreaView>
     );
@@ -170,7 +177,7 @@ const styles = StyleSheet.create({
     },
     backButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.05)', justifyContent: 'center', alignItems: 'center', marginRight: 16 },
     headerTitle: { color: '#ffffff', fontSize: 20, fontWeight: '700' },
-    container: { padding: 24, flex: 1, paddingTop: 40 },
+    container: { padding: 24, flexGrow: 1, paddingTop: 40 },
     title: { color: '#ffffff', fontSize: 32, fontWeight: 'bold', marginBottom: 12 },
     description: { color: '#94a3b8', fontSize: 16, lineHeight: 24, marginBottom: 40 },
     card: { width: '100%', backgroundColor: 'rgba(30,41,59,0.5)', borderRadius: 24, padding: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)' },

@@ -1,8 +1,8 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { OtpInput, useResetCode } from '../components/OtpInput';
+import React, { useState, useEffect } from 'react';
 import {
     View,
     Text,
-    TextInput,
     TouchableOpacity,
     StyleSheet,
     SafeAreaView,
@@ -19,11 +19,10 @@ export default function VerifyOtpScreen() {
     const params = useLocalSearchParams();
     const email = params.email as string || '';
     
-    const [otp, setOtp] = useState(['', '', '', '']);
+    const [otp, setOtp] = useState('');
     const [isLoading, setIsLoading] = useState(false);
-    const [countdown, setCountdown] = useState(30);
+    const [countdown, setCountdown] = useState(60);
 
-    const inputs = useRef<TextInput[]>([]);
 
     useEffect(() => {
         let timer: ReturnType<typeof setTimeout>;
@@ -33,49 +32,18 @@ export default function VerifyOtpScreen() {
         return () => clearTimeout(timer);
     }, [countdown]);
 
-    const handleOtpChange = (value: string, index: number) => {
-        // Handle paste
-        if (value.length > 1) {
-            const pastedData = value.substring(0, 4).split('');
-            const newOtp = [...otp];
-            for (let i = 0; i < pastedData.length; i++) {
-                newOtp[i] = pastedData[i];
-            }
-            setOtp(newOtp);
-            // Focus on the right input
-            const nextIndex = Math.min(pastedData.length, 3);
-            inputs.current[nextIndex]?.focus();
-            return;
-        }
-
-        const newOtp = [...otp];
-        newOtp[index] = value;
-        setOtp(newOtp);
-
-        if (value && index < 3) {
-            inputs.current[index + 1]?.focus();
-        }
-    };
-
-    const handleKeyPress = (e: any, index: number) => {
-        if (e.nativeEvent.key === 'Backspace' && !otp[index] && index > 0) {
-            inputs.current[index - 1]?.focus();
-        }
-    };
-
     const handleVerify = async () => {
-        const otpString = otp.join('');
-        if (otpString.length !== 4) {
-            Alert.alert("Error", "Please enter the 4-digit OTP.");
+        if (otp.length !== 6) {
+            Alert.alert("Error", "Please enter the 6-digit OTP.");
             return;
         }
 
         setIsLoading(true);
         try {
-            await axiosClient.post('/auth/verify-otp', { email, otp: otpString });
-            router.push({ pathname: '/reset-password', params: { email, otp: otpString } });
+            await axiosClient.post('/auth/verify-otp', { email, otp });
+            useResetCode.setState({ email, code: otp });
+            router.replace({ pathname: '/reset-password', params: { email } });
         } catch (error: any) {
-            console.error(error);
             Alert.alert("Error", error.response?.data?.message || "Invalid OTP.");
         } finally {
             setIsLoading(false);
@@ -87,8 +55,8 @@ export default function VerifyOtpScreen() {
         
         try {
             await axiosClient.post('/auth/forgot-password', { email });
-            Alert.alert("Success", "OTP has been resent to your email.");
-            setCountdown(30);
+            Alert.alert("Success", "If the account exists, a new code will be sent.");
+            setCountdown(60);
         } catch (error: any) {
             Alert.alert("Error", error.response?.data?.message || "Failed to resend OTP.");
         }
@@ -107,24 +75,10 @@ export default function VerifyOtpScreen() {
                 <View style={styles.container}>
                     <Text style={styles.title}>Verify OTP</Text>
                     <Text style={styles.description}>
-                        Enter the 4-digit code sent to your email
+                        Enter the 6-digit code sent to your email
                     </Text>
 
-                    <View style={styles.otpContainer}>
-                        {otp.map((digit, index) => (
-                            <TextInput
-                                key={index}
-                                ref={(ref) => { if (ref) inputs.current[index] = ref; }}
-                                style={styles.otpInput}
-                                value={digit}
-                                onChangeText={(value) => handleOtpChange(value, index)}
-                                onKeyPress={(e) => handleKeyPress(e, index)}
-                                keyboardType="number-pad"
-                                maxLength={4} // Allow paste up to 4 length
-                                selectTextOnFocus
-                            />
-                        ))}
-                    </View>
+                    <OtpInput value={otp} onChange={setOtp} />
 
                     <TouchableOpacity style={styles.submitButton} onPress={handleVerify} disabled={isLoading}>
                         <Text style={styles.submitButtonText}>{isLoading ? "Verifying..." : "Verify & Continue"}</Text>
@@ -152,8 +106,6 @@ const styles = StyleSheet.create({
     container: { padding: 24, flex: 1, marginTop: 40 },
     title: { color: '#ffffff', fontSize: 32, fontWeight: 'bold', marginBottom: 12 },
     description: { color: '#94a3b8', fontSize: 16, lineHeight: 24, marginBottom: 40 },
-    otpContainer: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 40 },
-    otpInput: { width: 64, height: 64, backgroundColor: 'transparent', borderWidth: 1, borderColor: '#334155', borderRadius: 16, color: '#ffffff', fontSize: 24, fontWeight: 'bold', textAlign: 'center' },
     submitButton: { width: '100%', height: 56, backgroundColor: '#3b82f6', borderRadius: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
     submitButtonText: { color: '#ffffff', fontSize: 16, fontWeight: '600' },
     resendContainer: { flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 12 },

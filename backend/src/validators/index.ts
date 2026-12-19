@@ -5,7 +5,7 @@ const empty = z.strictObject({});
 const text = z.string().trim().min(1).max(150);
 const email = z.string().trim().max(254).email().toLowerCase();
 const password = z.string().min(1).max(256);
-const otp = z.string().regex(/^\d{4}$/);
+const otp = z.string().regex(/^\d{6}$/);
 const measurements = {
     age: z.number().int().min(1).max(130),
     weight: z.number().positive().max(1000),

@@ -1,8 +1,8 @@
 import { env } from '../config/env';
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
-import { findUserByEmail, createUser, saveOtp, verifyUserOtp, resetUserPassword } from '../services/authService';
-import { generateOtp, sendOtpEmail } from '../services/otpService';
+import { findUserByEmail, createUser } from '../services/authService';
+import { requestReset, verifyCode } from '../services/otpService';
 import { generateToken } from '../utils/jwt';
 import { validatePassword } from '../utils/passwordValidator';
 
@@ -67,7 +67,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
             return;
         }
 
-        const user = await findUserByEmail(email);
+        const user = await User.findOne({ email }).select('+password');
         if (!user) {
             res.status(401).json({ success: false, message: 'Invalid email or password' });
             return;
@@ -96,82 +96,29 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     }
 };
 
-export const forgotPassword = async (req: Request, res: Response): Promise<void> => {
-    try {
-        const { email } = req.body;
-        
-        if (!email) {
-            res.status(400).json({ success: false, message: 'Email is required' });
-            return;
-        }
-
-        const user = await findUserByEmail(email);
-        if (!user) {
-            res.status(404).json({ success: false, message: 'User not found' });
-            return;
-        }
-
-        const otp = generateOtp();
-        await saveOtp(email, otp, 10);
-        await sendOtpEmail(email, otp);
-
-        res.status(200).json({ message: 'OTP sent to your email.' });
-    } catch (error) {
-
-        res.status(500).json({ success: false, message: 'Server error' });
-    }
+export const forgotPassword = async (req: Request, res: Response) => {
+    await requestReset(req.body.email);
+    res.json({ message: 'If the account exists, a code will be sent.' });
 };
 
-export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
-    try {
-        const { email, otp } = req.body;
-
-        if (!email || !otp) {
-            res.status(400).json({ success: false, message: 'Email and OTP are required' });
-            return;
-        }
-
-        const isValid = await verifyUserOtp(email, otp);
-        if (!isValid) {
-            res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
-            return;
-        }
-
-        res.status(200).json({ message: 'OTP verified successfully' });
-    } catch (error) {
-
-        res.status(500).json({ success: false, message: 'Server error' });
+export const verifyOtp = async (req: Request, res: Response) => {
+    const { email, otp } = req.body;
+    if (!await verifyCode(email, otp)) {
+        return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
     }
+    res.json({ message: 'OTP verified successfully' });
 };
 
-export const resetPassword = async (req: Request, res: Response): Promise<void> => {
-    try {
-        const { email, newPassword, otp } = req.body;
-
-        if (!email || !newPassword || !otp) {
-            res.status(400).json({ success: false, message: 'Email, OTP, and new password are required' });
-            return;
-        }
-
-        const isValid = await verifyUserOtp(email, otp);
-        if (!isValid) {
-            res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
-            return;
-        }
-
-        const passwordValidation = validatePassword(newPassword);
-        if (!passwordValidation.isValid) {
-            res.status(400).json({ success: false, message: passwordValidation.error });
-            return;
-        }
-
-        await resetUserPassword(email, newPassword);
-
-        res.status(200).json({ message: 'Password updated successfully' });
-    } catch (error) {
-
-        res.status(500).json({ success: false, message: 'Server error' });
+export const resetPassword = async (req: Request, res: Response) => {
+    const { email, otp, newPassword } = req.body;
+    const validation = validatePassword(newPassword);
+    if (!validation.isValid) {
+        return res.status(400).json({ success: false, message: validation.error });
     }
+    if (!await verifyCode(email, otp, newPassword)) {
+        return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
+    }
+    res.json({ message: 'Password updated successfully' });
 };
 
 import { OAuth2Client } from 'google-auth-library';
