@@ -2,6 +2,7 @@ import { env } from './config/env';
 
 import express, { Express, Request, Response, NextFunction } from 'express';
 import { sanitize } from './middleware/sanitize';
+import { validate, schemas } from './validators';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -63,19 +64,23 @@ app.use('/api/ai', aiRoutes);
 app.use('/api/progress', progressRoutes);
 
 // Workout Session Routes
-app.post('/api/workout-session/start', protect as any, startWorkout as any);
-app.post('/api/workout-session/finish', protect as any, completeWorkout as any);
-app.get('/api/workout-history', protect as any, (req: any, res: any) => res.status(200).json([])); // Mock history for now
+app.post('/api/workout-session/start', protect, validate(schemas.start), startWorkout);
+app.post('/api/workout-session/finish', protect, validate(schemas.complete), completeWorkout);
+app.get('/api/workout-history', protect, validate(), (_req, res) => res.status(200).json([])); // Mock history for now
 
 // Root route
-app.get('/', (req: Request, res: Response) => {
+app.get('/', validate(), (req: Request, res: Response) => {
     res.status(200).json({ success: true, message: 'AstraFit API is running' });
 });
 
-// Error Handling Middleware
-app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
-    console.error(err.stack);
-    res.status(500).json({ success: false, message: 'Server error', error: err.message });
+app.use((_req, res) => {
+    res.status(404).json({ success: false, message: 'Route not found' });
+});
+
+app.use((error: { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
+    const status = error.status && error.status >= 400 && error.status < 500 ? error.status : 500;
+    const message = status === 413 ? 'Request too large' : status === 500 ? 'Server error' : 'Invalid request';
+    res.status(status).json({ success: false, message });
 });
 
 connectDB().then(() => app.listen(env.PORT, () => console.log('Server ready')));

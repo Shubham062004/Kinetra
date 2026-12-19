@@ -5,7 +5,7 @@ export const handleAIChat = async (req: Request, res: Response) => {
   try {
     const { message } = req.body;
     if (!message) {
-      return res.status(400).json({ message: 'Message is required' });
+      return res.status(400).json({ success: false, message: 'Message is required' });
     }
 
     const aiResponse = await generateChatResponse(message);
@@ -36,8 +36,8 @@ export const handleAIChat = async (req: Request, res: Response) => {
         dietPlan 
     });
   } catch (error: any) {
-    console.error('[AI Chat Error]:', error);
-    res.status(500).json({ success: false, message: error.message || 'Internal Server Error' });
+
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 };
 
@@ -51,6 +51,6 @@ export const handleGenerateDiet = async (req: Request, res: Response) => {
     }
     res.status(200).json({ success: true, raw: dietResponse });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 };

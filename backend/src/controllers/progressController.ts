@@ -49,7 +49,7 @@ export const getWeeklyProgress = async (req: Request, res: Response) => {
       } 
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 };
 
@@ -68,6 +68,6 @@ export const getCaloriesBurned = async (req: Request, res: Response) => {
 
     res.status(200).json({ success: true, data: stats });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 };

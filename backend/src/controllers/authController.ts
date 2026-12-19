@@ -11,19 +11,19 @@ export const register = async (req: Request, res: Response): Promise<void> => {
         const { name, email, password, age, height, weight, goal } = req.body;
 
         if (!name || !email || !password) {
-             res.status(400).json({ message: 'Name, email, and password are required' });
+             res.status(400).json({ success: false, message: 'Name, email, and password are required' });
              return;
         }
 
         const passwordValidation = validatePassword(password);
         if (!passwordValidation.isValid) {
-            res.status(400).json({ message: passwordValidation.error });
+            res.status(400).json({ success: false, message: passwordValidation.error });
             return;
         }
 
         const existingUser = await findUserByEmail(email);
         if (existingUser) {
-            res.status(400).json({ message: 'User already exists' });
+            res.status(400).json({ success: false, message: 'User already exists' });
             return;
         }
 
@@ -53,8 +53,8 @@ export const register = async (req: Request, res: Response): Promise<void> => {
             token
         });
     } catch (error) {
-        console.error('Register error:', error);
-        res.status(500).json({ message: 'Server error' });
+
+        res.status(500).json({ success: false, message: 'Server error' });
     }
 };
 
@@ -63,19 +63,19 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         const { email, password } = req.body;
 
         if (!email || !password) {
-            res.status(400).json({ message: 'Email and password are required' });
+            res.status(400).json({ success: false, message: 'Email and password are required' });
             return;
         }
 
         const user = await findUserByEmail(email);
         if (!user) {
-            res.status(401).json({ message: 'Invalid email or password' });
+            res.status(401).json({ success: false, message: 'Invalid email or password' });
             return;
         }
 
         const isMatch = await bcrypt.compare(password, user.password as string);
         if (!isMatch) {
-            res.status(401).json({ message: 'Invalid email or password' });
+            res.status(401).json({ success: false, message: 'Invalid email or password' });
             return;
         }
 
@@ -91,8 +91,8 @@ export const login = async (req: Request, res: Response): Promise<void> => {
             token
         });
     } catch (error) {
-        console.error('Login error:', error);
-        res.status(500).json({ message: 'Server error' });
+
+        res.status(500).json({ success: false, message: 'Server error' });
     }
 };
 
@@ -101,13 +101,13 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
         const { email } = req.body;
         
         if (!email) {
-            res.status(400).json({ message: 'Email is required' });
+            res.status(400).json({ success: false, message: 'Email is required' });
             return;
         }
 
         const user = await findUserByEmail(email);
         if (!user) {
-            res.status(404).json({ message: 'User not found' });
+            res.status(404).json({ success: false, message: 'User not found' });
             return;
         }
 
@@ -117,8 +117,8 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
 
         res.status(200).json({ message: 'OTP sent to your email.' });
     } catch (error) {
-        console.error('Forgot password error:', error);
-        res.status(500).json({ message: 'Server error' });
+
+        res.status(500).json({ success: false, message: 'Server error' });
     }
 };
 
@@ -127,20 +127,20 @@ export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
         const { email, otp } = req.body;
 
         if (!email || !otp) {
-            res.status(400).json({ message: 'Email and OTP are required' });
+            res.status(400).json({ success: false, message: 'Email and OTP are required' });
             return;
         }
 
         const isValid = await verifyUserOtp(email, otp);
         if (!isValid) {
-            res.status(400).json({ message: 'Invalid or expired OTP' });
+            res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
             return;
         }
 
         res.status(200).json({ message: 'OTP verified successfully' });
     } catch (error) {
-        console.error('Verify OTP error:', error);
-        res.status(500).json({ message: 'Server error' });
+
+        res.status(500).json({ success: false, message: 'Server error' });
     }
 };
 
@@ -149,19 +149,19 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
         const { email, newPassword, otp } = req.body;
 
         if (!email || !newPassword || !otp) {
-            res.status(400).json({ message: 'Email, OTP, and new password are required' });
+            res.status(400).json({ success: false, message: 'Email, OTP, and new password are required' });
             return;
         }
 
         const isValid = await verifyUserOtp(email, otp);
         if (!isValid) {
-            res.status(400).json({ message: 'Invalid or expired OTP' });
+            res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
             return;
         }
 
         const passwordValidation = validatePassword(newPassword);
         if (!passwordValidation.isValid) {
-            res.status(400).json({ message: passwordValidation.error });
+            res.status(400).json({ success: false, message: passwordValidation.error });
             return;
         }
 
@@ -169,8 +169,8 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
 
         res.status(200).json({ message: 'Password updated successfully' });
     } catch (error) {
-        console.error('Reset password error:', error);
-        res.status(500).json({ message: 'Server error' });
+
+        res.status(500).json({ success: false, message: 'Server error' });
     }
 };
 
@@ -182,7 +182,7 @@ export const googleAuth = async (req: Request, res: Response): Promise<void> => 
         const { idToken } = req.body;
         
         if (!idToken) {
-            res.status(400).json({ message: 'Google ID token is required' });
+            res.status(400).json({ success: false, message: 'Google ID token is required' });
             return;
         }
 
@@ -193,7 +193,7 @@ export const googleAuth = async (req: Request, res: Response): Promise<void> => 
         
         const payload = ticket.getPayload();
         if (!payload || !payload.email) {
-            res.status(400).json({ message: 'Invalid Google token' });
+            res.status(400).json({ success: false, message: 'Invalid Google token' });
             return;
         }
 
@@ -223,8 +223,8 @@ export const googleAuth = async (req: Request, res: Response): Promise<void> => 
         });
 
     } catch (error) {
-        console.error('Google auth error:', error);
-        res.status(401).json({ message: 'Invalid Google token or server error' });
+
+        res.status(401).json({ success: false, message: 'Invalid Google token or server error' });
     }
 };
 import User from '../models/User';
@@ -233,12 +233,12 @@ export const getMe = async (req: any, res: Response): Promise<void> => {
     try {
         const user = await User.findById(req.user.id).select('-password');
         if (!user) {
-            res.status(404).json({ message: 'User not found' });
+            res.status(404).json({ success: false, message: 'User not found' });
             return;
         }
         res.status(200).json({ user });
     } catch (error) {
-        console.error('Get me error:', error);
-        res.status(500).json({ message: 'Server error' });
+
+        res.status(500).json({ success: false, message: 'Server error' });
     }
 };

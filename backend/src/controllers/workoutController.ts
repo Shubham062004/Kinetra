@@ -7,7 +7,7 @@ export const getAllWorkouts = async (req: AuthRequest, res: Response) => {
         const workouts = await workoutService.getAllWorkouts();
         res.status(200).json({ success: true, data: workouts });
     } catch (error: any) {
-        console.error('Error fetching all workouts:', error);
+
         res.status(500).json({ success: false, message: 'Server error fetching workouts' });
     }
 };
@@ -20,7 +20,7 @@ export const getTodayPlan = async (req: AuthRequest, res: Response) => {
         }
         res.status(200).json({ success: true, data: plan });
     } catch (error: any) {
-        console.error('Error fetching today plan:', error);
+
         res.status(500).json({ success: false, message: 'Server error fetching plan' });
     }
 };
@@ -32,7 +32,7 @@ export const startWorkout = async (req: AuthRequest, res: Response) => {
         const result = await workoutService.startWorkout(req.user.id, workoutId);
         res.status(200).json({ success: true, data: result });
     } catch (error: any) {
-        console.error('Error starting workout:', error);
+
         res.status(500).json({ success: false, message: 'Server error starting workout' });
     }
 };
@@ -46,7 +46,7 @@ export const completeWorkout = async (req: AuthRequest, res: Response) => {
         
         res.status(200).json({ success: true, data: result });
     } catch (error: any) {
-        console.error('Error completing workout:', error);
+
         res.status(500).json({ success: false, message: 'Server error completing workout' });
     }
 };
@@ -63,7 +63,7 @@ export const saveWorkoutSession = async (req: AuthRequest, res: Response) => {
         });
         res.status(201).json({ success: true, message: 'Workout session saved successfully.', data: result });
     } catch (error: any) {
-        console.error('Error saving workout session:', error);
+
         res.status(500).json({ success: false, message: 'Server error saving workout session' });
     }
 };

@@ -27,7 +27,7 @@ export const getDietPlan = async (req: any, res: Response) => {
             meals: diet.meals || []
         });
     } catch (error) {
-        res.status(500).json({ message: 'Server error' });
+        res.status(500).json({ success: false, message: 'Server error' });
     }
 };
 
@@ -47,7 +47,7 @@ export const generateDietPlan = async (req: any, res: Response) => {
         await newDiet.save();
         res.status(201).json(newDiet);
     } catch (error) {
-        res.status(500).json({ message: 'Server error' });
+        res.status(500).json({ success: false, message: 'Server error' });
     }
 };
 
@@ -57,6 +57,6 @@ export const updateDietPreferences = async (req: any, res: Response) => {
         // In real app, update user prefs or a specific config
         res.status(200).json({ message: 'Preferences updated' });
     } catch (error) {
-        res.status(500).json({ message: 'Server error' });
+        res.status(500).json({ success: false, message: 'Server error' });
     }
 };

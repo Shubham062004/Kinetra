@@ -15,14 +15,14 @@ export const protect = (req: AuthRequest, res: Response, next: NextFunction): vo
             req.user = decoded;
             next();
         } catch (error) {
-            console.error('Not authorized, token failed');
-            res.status(401).json({ message: 'Not authorized, token failed' });
+
+            res.status(401).json({ success: false, message: 'Not authorized, token failed' });
             return;
         }
     }
 
     if (!token) {
-        res.status(401).json({ message: 'Not authorized, no token' });
+        res.status(401).json({ success: false, message: 'Not authorized, no token' });
         return;
     }
 };

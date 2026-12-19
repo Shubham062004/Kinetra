@@ -5,10 +5,10 @@ import UserStats from '../models/UserStats';
 export const getProfile = async (req: any, res: Response) => {
     try {
         const user = await User.findById(req.user.id).select('-password');
-        if (!user) return res.status(404).json({ message: 'User not found' });
+        if (!user) return res.status(404).json({ success: false, message: 'User not found' });
         res.status(200).json(user);
     } catch (error) {
-        res.status(500).json({ message: 'Server error' });
+        res.status(500).json({ success: false, message: 'Server error' });
     }
 };
 
@@ -22,7 +22,7 @@ export const updateProfile = async (req: any, res: Response) => {
         ).select('-password');
         res.status(200).json(user);
     } catch (error) {
-        res.status(500).json({ message: 'Server error' });
+        res.status(500).json({ success: false, message: 'Server error' });
     }
 };
 
@@ -32,7 +32,7 @@ export const getUserStats = async (req: any, res: Response) => {
         if (!stats) return res.status(200).json({ totalReps: 0, workoutDuration: 0, caloriesBurned: 0, weeklyProgress: 0 });
         res.status(200).json(stats);
     } catch (error) {
-        res.status(500).json({ message: 'Server error' });
+        res.status(500).json({ success: false, message: 'Server error' });
     }
 };
 
@@ -46,7 +46,7 @@ export const updateSettings = async (req: any, res: Response) => {
         );
         res.status(200).json({ darkMode, notifications });
     } catch (error) {
-        res.status(500).json({ message: 'Server error' });
+        res.status(500).json({ success: false, message: 'Server error' });
     }
 };
 
@@ -55,6 +55,6 @@ export const deleteAccount = async (req: any, res: Response) => {
         await User.findByIdAndDelete(req.user.id);
         res.status(200).json({ message: 'Account deleted successfully' });
     } catch (error) {
-        res.status(500).json({ message: 'Server error' });
+        res.status(500).json({ success: false, message: 'Server error' });
     }
 };
