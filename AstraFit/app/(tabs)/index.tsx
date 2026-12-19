@@ -67,7 +67,7 @@ export default function Homepage() {
         {/* Today's Summary */}
         <View className="px-6 mb-8">
           <View className="flex-row items-center gap-2 mb-4">
-            <Text className="text-lg font-bold text-slate-900 dark:text-white">Today's Summary</Text>
+            <Text className="text-lg font-bold text-slate-900 dark:text-white">Today&apos;s Summary</Text>
             <View className="bg-slate-200 dark:bg-slate-800 px-2 py-0.5 rounded-md">
                 <Text className="text-xs font-normal text-slate-500">
                     {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
