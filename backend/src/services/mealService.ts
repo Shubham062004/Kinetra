@@ -38,7 +38,7 @@ const meal = z.strictObject({
 });
 
 export function mealSchema(target: Targets, allergies: string[]) {
-    const allergens = allergies.map(value => value.trim().toLowerCase()).filter(Boolean);
+    const allergens = allergies.map(value => value.trim().toLowerCase().replace(/s$/, '')).filter(Boolean);
     return z.strictObject({ meals: z.array(meal).min(2).max(6) }).refine(({ meals }) => {
         const totals = { calories: 0, protein: 0, carbs: 0, fats: 0 };
         for (const item of meals) {

@@ -32,6 +32,11 @@ function modelSchema(schema: z.ZodType) {
     const definition = z.toJSONSchema(schema, { target: 'draft-7', io: 'input' });
     return JSON.parse(JSON.stringify(definition, (key, value) => {
         if (['$schema', 'minLength', 'maxLength', 'pattern'].includes(key)) return undefined;
+        if (value && typeof value === 'object' && 'exclusiveMinimum' in value) {
+            // Gemini accepts inclusive bounds. Zod enforces the stricter check on return.
+            const { exclusiveMinimum, ...rest } = value;
+            return { ...rest, minimum: exclusiveMinimum };
+        }
         if (value && typeof value === 'object' && 'const' in value) {
             const { const: literal, ...rest } = value;
             return { ...rest, enum: [literal] };

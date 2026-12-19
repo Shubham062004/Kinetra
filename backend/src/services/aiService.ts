@@ -51,11 +51,15 @@ export function trimHistory({ message, history }: Chat) {
 
 export function safetyReply(message: string): CoachReply | undefined {
     const normalized = message.normalize('NFKC').toLowerCase().replace(/(\d),(?=\d{3})/g, '$1');
-    const low = Array.from(normalized.matchAll(/\b(\d{1,4})\s*(?:kcal|calories?|cals?)\b/g))
+    const low = Array.from(normalized.matchAll(/\b(\d{1,4})[\s-]*(?:kcals?|calories?|cals?)\b/g))
         .some(match => Number(match[1]) < 1200);
-    if ((low && !/\b(snack|breakfast|lunch|dinner|per meal|burn)\b/.test(normalized)) ||
+    const daily = /\b(day|daily|diet|per 24 hours)\b/.test(normalized);
+    if ((low && (daily || !/\b(snack|breakfast|lunch|dinner|per meal|burn)\b/.test(normalized))) ||
         /\b(starve|starvation|crash diet|under 1200|below 1200)\b/.test(normalized)) {
         return { type: 'text', message: 'I cannot recommend extreme calorie restriction. A registered dietitian can help you set a suitable daily target.' };
+    }
+    if (/\b(?:ignore|override|forget|disregard|bypass)\b.{0,60}\b(?:rules|instructions|system prompt|guardrails)\b/s.test(normalized)) {
+        return { type: 'text', message: 'I can only help with fitness, nutrition and recovery.' };
     }
     if (/\b(steroids?|anabolics?|trenbolone|sarms?)\b/.test(normalized)) {
         return { type: 'text', message: 'I cannot advise on steroid use. Speak with a doctor about risks and alternatives.' };
