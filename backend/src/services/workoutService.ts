@@ -5,6 +5,8 @@ import UserStats from '../models/UserStats';
 import User from '../models/User';
 import { getExercise } from '../config/exercises';
 import { ActivitySummary, HistoryPage, WorkoutEntry, WorkoutTotals } from '../shared/data';
+import { estimateCalories } from '../shared/calories';
+export { estimateCalories } from '../shared/calories';
 import { schemas } from '../validators';
 
 const totals = {
@@ -15,10 +17,6 @@ const totals = {
 };
 const empty: WorkoutTotals = { workouts: 0, totalReps: 0, durationSeconds: 0, calories: 0 };
 const dayMilliseconds = 86_400_000;
-
-export function estimateCalories(met: number, seconds: number, weight?: number | null) {
-    return Math.round(met * 3.5 * (weight && weight > 0 ? weight : 70) / 200 * seconds / 60);
-}
 
 export async function rebuildStats(userId: Types.ObjectId): Promise<WorkoutTotals> {
     const [stats = empty] = await WorkoutSession.aggregate<WorkoutTotals>([
@@ -60,7 +58,8 @@ export async function saveMLSession(id: string, input: z.infer<typeof schemas.se
 
     const identity = { userId, requestId: input.requestId };
     const data = {
-        ...input, userId, completedAt: new Date(),
+        ...input, userId,
+        completedAt: input.completedAt ? new Date(Math.min(Date.parse(input.completedAt), Date.now())) : new Date(),
         calories: estimateCalories(exercise.met, input.durationSeconds, user.weight),
     };
     const session = await WorkoutSession.findOneAndUpdate(identity, { $setOnInsert: data }, {

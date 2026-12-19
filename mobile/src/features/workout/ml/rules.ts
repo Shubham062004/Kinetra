@@ -72,10 +72,9 @@ function squat(band: boolean): Exercise {
       const knee = kneeAngle(body);
       // A form deduction cannot trigger a rep. Use knee extension as the 0-100 signal.
       const signal = knee * 100 / 180;
-      const prevScore = state.prevScore ?? 100;
       return {
         angle: knee, signal, down: band ? knee < 90 : signal < 55,
-        up: band ? knee > 160 : signal >= 80 && (state.stage === 'down' || prevScore < 55),
+        up: band ? knee > 160 : signal >= 80,
         direction: (band ? knee < 90 : signal < 55) || state.stage === 'down' ? 'Stand tall' : 'Go lower',
         rules: [alignment(body, band ? 35 : 45), symmetry(knee, other, kneeAngle, legs)],
         target: band ? 90 : 99,

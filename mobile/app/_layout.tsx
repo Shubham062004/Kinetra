@@ -12,6 +12,7 @@ import { useAuthStore } from '../src/store/authStore';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { View } from 'react-native';
+import { retryWorkouts } from '../src/services/workoutQueue';
 import { wakeServer } from '../src/services/api';
 import { entryFonts } from '../constants/entryTheme';
 
@@ -53,6 +54,11 @@ export default function RootLayout() {
     void wakeServer().catch(() => {});
     loadStoredAuth();
   }, [loadStoredAuth]);
+
+  const ownerId = useAuthStore(state => state.user?.id);
+  useEffect(() => {
+    if (ownerId && isAuthenticated) void retryWorkouts(ownerId);
+  }, [ownerId, isAuthenticated]);
 
   useProtectedRoute(isAuthenticated, isLoading);
 
