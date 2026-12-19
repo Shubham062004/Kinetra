@@ -1,23 +1,24 @@
 {
   "expo": {
-    "name": "AstraFit",
-    "slug": "smart-gym",
-    "version": "1.0.0",
+    "name": "Kinetra",
+    "slug": "kinetra",
+    "version": "3.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "astrafit",
+    "scheme": "kinetra",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.shubh.astrafit",
+      "bundleIdentifier": "com.shubh.kinetra",
       "infoPlist": {
-        "NSCameraUsageDescription": "AstraFit needs access to your camera to track your workout form.",
+        "NSCameraUsageDescription": "Kinetra needs access to your camera to track your workout form.",
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "buildNumber": "1"
     },
     "android": {
-      "package": "com.shubh.astrafit",
+      "package": "com.shubh.kinetra",
       "adaptiveIcon": {
         "backgroundColor": "#090B0C",
         "foregroundImage": "./assets/images/adaptive-icon.png",
@@ -27,7 +28,8 @@
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.CAMERA"
-      ]
+      ],
+      "versionCode": 1
     },
     "web": {
       "output": "static",
@@ -57,8 +59,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "31a2278c-9f68-4ceb-9dc7-b8b21fc72599"
+        "projectId": "5059f5b3-cd91-45bd-a8f0-971b99ac042b"
       }
-    }
+    },
+    "owner": "shubhamkumar.py"
   }
 }
