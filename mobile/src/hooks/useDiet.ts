@@ -1,11 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dietService } from '../services/dietService';
+import { useAuthStore } from '../store/authStore';
+
+type Snapshot = Awaited<ReturnType<typeof dietService.get>>;
 
 export function useDiet() {
   const cache = useQueryClient();
-  const refresh = () => cache.invalidateQueries({ queryKey: ['diet'] });
-  const diet = useQuery({ queryKey: ['diet'], queryFn: dietService.get });
-  const generate = useMutation({ mutationFn: dietService.generate, onSuccess: refresh });
-  const save = useMutation({ mutationFn: dietService.savePreferences, onSuccess: refresh });
+  const owner = useAuthStore(state => state.user?.id);
+  const queryKey = ['diet', owner];
+  const diet = useQuery({ queryKey, queryFn: dietService.get, enabled: !!owner });
+  const generate = useMutation({
+    mutationFn: dietService.generate,
+    onSuccess: data => {
+      if (owner === useAuthStore.getState().user?.id) cache.setQueryData(queryKey, data);
+    },
+    // A timed-out request may have completed. Refresh the saved plan and its cooldown.
+    onError: () => cache.invalidateQueries({ queryKey }),
+  });
+  const save = useMutation({
+    mutationFn: dietService.savePreferences,
+    onSuccess: preferences => { cache.setQueryData<Snapshot>(queryKey, old => old && { ...old, preferences }); },
+  });
   return { diet, generate, save };
 }
