@@ -45,7 +45,7 @@ export function useTracking(id: string, running: boolean, onError: () => void) {
       }
     }
 
-    accept.current = sample => {
+    accept.current = (sample) => {
       if (sample.id !== waitingFor || closed) return;
       clearTimeout(watchdog);
       waitingFor = -1;
@@ -70,13 +70,19 @@ export function useTracking(id: string, running: boolean, onError: () => void) {
     // Sample the HUD independently of the camera. Never render from the inference callback.
     const hud = setInterval(() => {
       const result = latest.current;
-      const cue = result?.feedback ?? (Date.now() - lastSeen.current >= 3000
-        ? 'Step back so I can see your full body' : 'Looking for you...');
+      const cue =
+        result?.feedback ??
+        (Date.now() - lastSeen.current >= 3000
+          ? 'Step back so I can see your full body'
+          : 'Looking for you...');
       const score = result ? result.formAccuracy + '%' : '';
       const angle = result ? result.angle + '\u00b0' : '';
       const reps = engine.current.reps;
-      setDisplay(old => old.cue === cue && old.score === score && old.reps === reps && old.angle === angle
-        ? old : { cue, score, reps, angle });
+      setDisplay((old) =>
+        old.cue === cue && old.score === score && old.reps === reps && old.angle === angle
+          ? old
+          : { cue, score, reps, angle },
+      );
     }, 300);
     void requestFrame();
     return () => {
@@ -91,5 +97,12 @@ export function useTracking(id: string, running: boolean, onError: () => void) {
     };
   }, [id, running, onError]);
 
-  return { camera, detector, overlay, onFrame, engine, stats, display };
+  function resetTracking() {
+    engine.current = initialState;
+    stats.current = new WorkoutStats();
+    latest.current = null;
+    overlay.current = null;
+    setDisplay({ reps: 0, score: '', cue: '', angle: '' });
+  }
+  return { camera, detector, overlay, onFrame, engine, stats, display, resetTracking };
 }

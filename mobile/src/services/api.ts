@@ -6,16 +6,22 @@ import { config } from '../config/env';
 import { health } from './contracts';
 
 const api = axios.create({ baseURL: config.apiUrl, timeout: 15_000 });
-const errorBody = z.object({ success: z.literal(false), error: z.object({ code: z.string(), message: z.string() }) });
+const errorBody = z.object({
+  success: z.literal(false),
+  error: z.object({ code: z.string(), message: z.string() }),
+});
 type ServerStatus = 'ready' | 'waking' | 'failed';
 const useStatus = create<{ status: ServerStatus }>(() => ({ status: 'waking' }));
 
-export const useServerStatus = () => useStatus(state => state.status);
+export const useServerStatus = () => useStatus((state) => state.status);
 let wake: Promise<void> | undefined;
 
 function retryable(error: unknown) {
-  return isAxiosError(error) && !isCancel(error) &&
-    (!error.response || [502, 503, 504].includes(error.response.status));
+  return (
+    isAxiosError(error) &&
+    !isCancel(error) &&
+    (!error.response || [502, 503, 504].includes(error.response.status))
+  );
 }
 
 async function retry<T>(request: (attempt: number) => Promise<T>, enabled: boolean): Promise<T> {
@@ -24,7 +30,7 @@ async function retry<T>(request: (attempt: number) => Promise<T>, enabled: boole
       return await request(attempt);
     } catch (error) {
       if (!enabled || attempt >= 3 || !retryable(error)) throw error;
-      await new Promise<void>(resolve => setTimeout(resolve, 500 * 2 ** attempt));
+      await new Promise<void>((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
     }
   }
 }
@@ -44,17 +50,25 @@ export function wakeServer() {
   }
   if (!wake) {
     useStatus.setState({ status: 'waking' });
-    wake = retry(async attempt => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 90_000);
+    wake = retry(async (attempt) => {
       const healthUrl = new URL('/health', config.apiUrl).href;
-      const { data } = await axios.get<unknown>(healthUrl, { timeout: attempt === 0 ? 60_000 : 15_000 });
+      const { data } = await axios.get<unknown>(healthUrl, {
+        signal: controller.signal,
+        timeout: attempt === 0 ? 60_000 : 15_000,
+      });
       unpack(data, health);
-    }, true).then(() => {
-      useStatus.setState({ status: 'ready' });
-    }).catch(error => {
-      wake = undefined;
-      useStatus.setState({ status: 'failed' });
-      throw error;
-    });
+    }, true)
+      .then(() => {
+        useStatus.setState({ status: 'ready' });
+      })
+      .catch((error) => {
+        wake = undefined;
+        useStatus.setState({ status: 'failed' });
+        throw error;
+      })
+      .finally(() => clearTimeout(timer));
   }
   return wake;
 }
@@ -67,10 +81,16 @@ export async function request<T>(
   try {
     await wakeServer();
     if (token !== null && token !== useAuthStore.getState().token) throw new Error('Session expired.');
-    const response = await retry(() => {
-      if (token !== null && token !== useAuthStore.getState().token) throw new Error('Session expired.');
-      return api.request<unknown>({ ...options, headers: token ? { Authorization: 'Bearer ' + token } : undefined });
-    }, !options.method || options.method.toLowerCase() === 'get' || options.idempotent === true);
+    const response = await retry(
+      () => {
+        if (token !== null && token !== useAuthStore.getState().token) throw new Error('Session expired.');
+        return api.request<unknown>({
+          ...options,
+          headers: token ? { Authorization: 'Bearer ' + token } : undefined,
+        });
+      },
+      !options.method || options.method.toLowerCase() === 'get' || options.idempotent === true,
+    );
     return unpack(response.data, schema);
   } catch (error) {
     if (isAxiosError(error)) {

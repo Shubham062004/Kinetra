@@ -1,2 +1,4 @@
-import {ExercisePicker} from '../../components/ExercisePicker';
-export default function Screen(){return <ExercisePicker />}
+import { ExercisePicker } from '../../components/ExercisePicker';
+export default function Screen() {
+  return <ExercisePicker />;
+}

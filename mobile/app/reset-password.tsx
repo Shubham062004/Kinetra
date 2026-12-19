@@ -1,2 +1,4 @@
-import {AuthScreen} from '../components/AuthScreen';
-export default function Screen(){return <AuthScreen mode="reset"/>}
+import { AuthScreen } from '../components/AuthScreen';
+export default function Screen() {
+  return <AuthScreen mode="reset" />;
+}

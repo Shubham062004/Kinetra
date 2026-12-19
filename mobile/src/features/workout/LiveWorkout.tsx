@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTheme } from '../../shared/theme';
+import { KinetraLogo } from '../../../components/WakeScreen';
+import { Button as Action } from '../../../components/DataScreen';
+import { Alert, AppState, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import { CameraView } from 'expo-camera';
@@ -17,17 +20,12 @@ import { useTracking } from './useTracking';
 type Props = { exercise: { id: string; name: string; met: number }; onExit: () => void };
 type Stage = 'runtime' | 'model' | 'ready' | 'failed';
 
-function Action({ title, onPress, disabled = false }: { title: string; onPress: () => void; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
-    className="bg-[#C1FA49] px-6 py-3 rounded-2xl disabled:opacity-50">
-    <Text className="font-bold text-base text-[#090B0C]">{title}</Text>
-  </Pressable>;
-}
-
 export default function LiveWorkout({ exercise, onExit }: Props) {
   useKeepAwake();
+  const t = useTheme(),
+    c = t.camera;
   const router = useRouter();
-  const user = useAuthStore(state => state.user);
+  const user = useAuthStore((state) => state.user);
   const [stage, setStage] = useState<Stage>('runtime');
   const [attempt, setAttempt] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -46,9 +44,13 @@ export default function LiveWorkout({ exercise, onExit }: Props) {
     setPaused(true);
     setStage('failed');
   }, []);
-  const { camera, detector, overlay, onFrame, engine, stats, display } = useTracking(exercise.id, running, fail);
-  const modelStage = useCallback(() => setStage(old => old === 'runtime' ? 'model' : old), []);
-  const ready = useCallback(() => setStage(old => old === 'failed' ? old : 'ready'), []);
+  const { camera, detector, overlay, onFrame, engine, stats, display, resetTracking } = useTracking(
+    exercise.id,
+    running,
+    fail,
+  );
+  const modelStage = useCallback(() => setStage((old) => (old === 'runtime' ? 'model' : old)), []);
+  const ready = useCallback(() => setStage((old) => (old === 'failed' ? old : 'ready')), []);
   const loaded = stage === 'ready' && cameraReady;
   const failed = stage === 'failed';
 
@@ -59,7 +61,7 @@ export default function LiveWorkout({ exercise, onExit }: Props) {
   }, [visible, loaded, failed, fail, attempt]);
 
   useEffect(() => {
-    const listener = AppState.addEventListener('change', state => {
+    const listener = AppState.addEventListener('change', (state) => {
       setActive(state === 'active');
       if (state !== 'active') setPaused(true);
     });
@@ -95,13 +97,17 @@ export default function LiveWorkout({ exercise, onExit }: Props) {
     setPaused(true);
     if (!elapsed() && !input.current) return onExit();
     Alert.alert('Leave workout?', 'Leaving now will discard this workout.', [
-      { text: 'Stay', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: onExit },
+      { text: 'Stay', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: onExit },
     ]);
   }, [onExit]);
 
   useEffect(() => {
     if (!focused) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { close(); return true; });
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      close();
+      return true;
+    });
     return () => sub.remove();
   }, [focused, close]);
 
@@ -112,16 +118,26 @@ export default function LiveWorkout({ exercise, onExit }: Props) {
     setSaving(true);
     try {
       input.current ??= {
-        exerciseId: exercise.id, requestId: randomUUID(), completedAt: new Date().toISOString(),
-        durationSeconds: elapsed(), totalReps: engine.current.reps, formScore: stats.current.average,
+        exerciseId: exercise.id,
+        requestId: randomUUID(),
+        completedAt: new Date().toISOString(),
+        durationSeconds: elapsed(),
+        totalReps: engine.current.reps,
+        formScore: stats.current.average,
       };
       const workout = input.current;
       await saveWorkout(user.id, workout);
-      router.replace({ pathname: '/workout-summary', params: {
-        exercise: exercise.id, totalReps: workout.totalReps, duration: workout.durationSeconds,
-        calories: estimateCalories(exercise.met, workout.durationSeconds, user.weight),
-        form: workout.formScore ?? '', faults: JSON.stringify(stats.current.topFaults),
-      } });
+      router.replace({
+        pathname: '/workout-summary',
+        params: {
+          exercise: exercise.id,
+          totalReps: workout.totalReps,
+          duration: workout.durationSeconds,
+          calories: estimateCalories(exercise.met, workout.durationSeconds, user.weight),
+          form: workout.formScore ?? '',
+          faults: JSON.stringify(stats.current.topFaults),
+        },
+      });
     } catch {
       finishing.current = false;
       setSaveFailed(true);
@@ -129,46 +145,158 @@ export default function LiveWorkout({ exercise, onExit }: Props) {
     }
   }
 
-  return <View className="flex-1 bg-[#090B0C]">
-    {visible && !failed && <CameraView key={attempt} ref={camera} facing="front" mirror mute flash="off"
-      animateShutter={false} style={StyleSheet.absoluteFill}
-      onCameraReady={() => setCameraReady(true)} onMountError={fail} />}
-    {running && <SkeletonOverlay source={overlay} />}
-    {!failed && <PoseDetectionView key={'model' + attempt} ref={detector} onFrame={onFrame}
-      onReady={ready} onModelStage={modelStage} onError={fail} />}
-    <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, justifyContent: 'space-between' }}>
-      <View className="bg-black/80 p-4 gap-2">
-        <View className="flex-row items-center justify-between">
-          <Text className="text-white font-bold text-xl">{exercise.name}</Text>
-          <Pressable accessibilityRole="button" hitSlop={12} onPress={close}><Text className="text-[#C1FA49]">Close</Text></Pressable>
+  function reset() {
+    setPaused(true);
+    Alert.alert('Reset workout?', 'Clear reps, time and form for this workout?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Reset',
+        style: 'destructive',
+        onPress: () => {
+          clock.current = { elapsed: 0, since: 0 };
+          setSeconds(0);
+          resetTracking();
+        },
+      },
+    ]);
+  }
+  const score = parseInt(display.score, 10);
+  const cueColor = !display.score ? c.text : score >= 90 ? c.good : score >= 70 ? c.warning : c.danger;
+  return (
+    <View style={{ flex: 1, backgroundColor: c.background }}>
+      {visible && !failed && (
+        <CameraView
+          key={attempt}
+          ref={camera}
+          facing="front"
+          mirror
+          mute
+          flash="off"
+          animateShutter={false}
+          style={StyleSheet.absoluteFill}
+          onCameraReady={() => setCameraReady(true)}
+          onMountError={fail}
+        />
+      )}
+      {running && <SkeletonOverlay source={overlay} />}
+      {!failed && (
+        <PoseDetectionView
+          key={'model' + attempt}
+          ref={detector}
+          onFrame={onFrame}
+          onReady={ready}
+          onModelStage={modelStage}
+          onError={fail}
+        />
+      )}
+      <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, justifyContent: 'space-between' }}>
+        <View style={{ backgroundColor: t.overlay, paddingHorizontal: 16, paddingVertical: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ fontFamily: t.font.bold, fontSize: 18, color: c.text }}>{exercise.name}</Text>
+            <Pressable
+              accessibilityRole="button"
+              style={{ minHeight: 48, minWidth: 48, justifyContent: 'center' }}
+              onPress={close}
+            >
+              <Text style={{ color: c.accent, fontFamily: t.font.medium }}>Close</Text>
+            </Pressable>
+          </View>
+          {loaded && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+              <Text
+                style={{
+                  fontFamily: t.font.display,
+                  fontSize: t.type.counter,
+                  color: c.accent,
+                  lineHeight: 88,
+                }}
+              >
+                {display.reps}
+              </Text>
+              <Text style={{ flex: 1, color: c.muted, fontFamily: t.font.bold }}>REPS</Text>
+              <View>
+                <Text style={{ fontFamily: t.font.bold, fontSize: 20, color: c.text }}>
+                  {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+                </Text>
+                <Text style={{ fontFamily: t.font.medium, color: cueColor }}>
+                  Form {display.score || '--'}
+                </Text>
+              </View>
+            </View>
+          )}
         </View>
-        <Text className="text-white text-lg">{display.reps} reps    {seconds}s    {display.score && display.score + ' form'}    {display.angle}</Text>
-      </View>
-      {!loaded && <View className="m-5 p-6 gap-4 rounded-3xl bg-[#151A17] items-center">
-        {failed ? <>
-          <Text className="text-white font-bold text-xl">Tracking unavailable</Text>
-          <Text className="text-[#F4F6F0] text-center">Check camera access. If your internet is slow, try a stronger Wi-Fi connection.</Text>
-          <Action title="Retry" onPress={() => {
-            setCameraReady(false);
-            setAttempt(value => value + 1);
-            setStage('runtime');
-          }} />
-        </> : <>
-          <ActivityIndicator color="#C1FA49" />
-          <Text className="text-white">{stage === 'runtime' ? '1 of 2  Loading TensorFlow.js'
-            : stage === 'model' ? '2 of 2  Loading MoveNet' : 'Starting camera'}</Text>
-        </>}
-      </View>}
-      <View className="bg-black/90 p-5 items-center gap-4">
-        <Text accessibilityLiveRegion="polite" className="text-white font-bold text-center text-lg">
-          {saving ? 'Saving on device...' : saveFailed ? 'Could not save. Free device storage and retry before closing.'
-            : paused ? 'Paused' : running ? display.cue : 'Keep your full body in view'}
-        </Text>
-        <View className="flex-row gap-4">
-          {loaded && !saving && !saveFailed && <Action title={paused ? 'Resume' : 'Pause'} onPress={() => setPaused(value => !value)} />}
-          {(loaded || seconds > 0) && <Action title={saveFailed ? 'Retry save' : 'Finish'} onPress={finish} disabled={saving || seconds < 1} />}
+        {!loaded && (
+          <View
+            style={{
+              backgroundColor: c.surface,
+              margin: 16,
+              padding: 24,
+              gap: 16,
+              borderRadius: t.radius.sheet,
+              alignItems: 'center',
+            }}
+          >
+            {failed ? (
+              <>
+                <Text style={{ color: c.text, fontFamily: t.font.bold, fontSize: 20 }}>
+                  Tracking unavailable
+                </Text>
+                <Text style={{ color: c.text, textAlign: 'center' }}>
+                  Check camera access. If your internet is slow, try a stronger Wi-Fi connection.
+                </Text>
+                <Action
+                  title="Retry"
+                  onPress={() => {
+                    setCameraReady(false);
+                    setAttempt((value) => value + 1);
+                    setStage('runtime');
+                  }}
+                />
+              </>
+            ) : (
+              <>
+                <KinetraLogo scan size={64} />
+                <Text style={{ color: c.text, fontFamily: t.font.medium }}>
+                  {stage === 'runtime'
+                    ? '1 of 2  Loading TensorFlow.js'
+                    : stage === 'model'
+                      ? '2 of 2  Loading MoveNet'
+                      : 'Starting camera'}
+                </Text>
+              </>
+            )}
+          </View>
+        )}
+        <View style={{ backgroundColor: t.overlay, padding: 12, alignItems: 'center', gap: 12 }}>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{ color: cueColor, fontFamily: t.font.bold, fontSize: 18, textAlign: 'center' }}
+          >
+            {saving
+              ? 'Saving on device...'
+              : saveFailed
+                ? 'Could not save. Free device storage and retry before closing.'
+                : paused
+                  ? 'Paused'
+                  : running
+                    ? display.cue
+                    : 'Keep your full body in view'}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+            {loaded && !saving && !saveFailed && (
+              <Action title={paused ? 'Resume' : 'Pause'} onPress={() => setPaused((value) => !value)} />
+            )}
+            {loaded && !saving && !saveFailed && <Action title="Reset" variant="secondary" onPress={reset} />}
+            {(loaded || seconds > 0) && (
+              <Action
+                title={saveFailed ? 'Retry save' : 'Finish'}
+                onPress={finish}
+                disabled={saving || seconds < 1}
+              />
+            )}
+          </View>
         </View>
-      </View>
-    </SafeAreaView>
-  </View>;
+      </SafeAreaView>
+    </View>
+  );
 }
