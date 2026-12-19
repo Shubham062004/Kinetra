@@ -47,6 +47,11 @@ const limiter = rateLimit({
 });
 app.use('/api/auth', limiter);
 
+app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    next();
+});
+
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/user', userRoutes);
