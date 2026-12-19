@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { z } from 'zod';
-import { Button, DataScreen, Input, Detail, FormError, Label, Toast } from './DataScreen';
+import { Toggle, Button, DataScreen, Input, Detail, FormError, Label, Toast } from './DataScreen';
 import { OtpInput, useResetCode } from './OtpInput';
 import { useAuth } from '../src/hooks/useAuth';
 import { useGoogleSignIn } from '../src/hooks/useGoogleSignIn';
@@ -155,7 +155,7 @@ export function AuthScreen({ mode }: { mode: 'login' | 'signup' | 'forgot' | 've
       )}
       {signup && (
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', minHeight: 48 }}>
-          <Switch accessibilityLabel="Accept terms" value={accepted} onValueChange={accept} />
+          <Toggle accessibilityLabel="Accept terms" value={accepted} onValueChange={accept} />
           <Label>I accept the terms of service</Label>
         </View>
       )}

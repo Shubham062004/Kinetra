@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Alert, Switch, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import {
   Chip,
   Toast,
-  Button,
+  Toggle, Button,
   Card,
   DataScreen,
   Detail,
@@ -58,7 +58,7 @@ export default function Settings() {
           <Card>
             <View className="flex-row items-center justify-between">
               <Label>Notifications</Label>
-              <Switch
+              <Toggle
                 accessibilityLabel="Notifications"
                 disabled={settings.isPending}
                 value={

@@ -4,6 +4,8 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  Switch,
+  type SwitchProps,
   Text,
   TextInput,
   View,
@@ -20,8 +22,8 @@ export function DataScreen({ title, children, action }: { title: string; action?
     router = useRouter();
   const segments = useSegments() as string[];
   const back =
-    router.canGoBack() &&
-    !['index', 'onboarding1', 'workouts', 'progress', 'ai-chatbot'].includes(segments.at(-1) ?? 'index');
+    (router.canGoBack() || ['settings','edit-profile'].includes(segments.at(-1) ?? '')) &&
+    !['(tabs)', 'start', 'index', 'onboarding1', 'workouts', 'progress', 'ai-chatbot'].includes(segments.at(-1) ?? 'index');
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: t.background }}
@@ -42,7 +44,7 @@ export function DataScreen({ title, children, action }: { title: string; action?
           {back && (
             <Pressable
               accessibilityLabel="Back"
-              onPress={() => router.back()}
+              onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)')}
               style={{ width: 48, height: 48, justifyContent: 'center' }}
             >
               <MaterialIcons name="arrow-back" color={t.text} size={26} />
@@ -339,3 +341,15 @@ export function Toast({ children }: Content) {
 export { Input as Field, Skeleton as Loading, ErrorState as LoadError };
 export const minutes = (seconds: number) =>
   (seconds / 60).toLocaleString(undefined, { maximumFractionDigits: 1 });
+
+export function Toggle(props: SwitchProps) {
+  const t = useTheme();
+  return (
+    <Switch
+      hitSlop={10}
+      trackColor={{false:t.border,true:t.volt}}
+      thumbColor={props.value ? t.ink : t.muted}
+      {...props}
+    />
+  );
+}

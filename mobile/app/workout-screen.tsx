@@ -13,7 +13,7 @@ function Diagram({ front, floor }: { front: boolean; floor: boolean }) {
   return (
     <Svg viewBox="0 0 320 185" width="100%" height={210} accessible={false}>
       <Path d="M16 146H304" stroke={t.border} strokeWidth={1.5} />
-      <Rect x={25} y={floor ? 101 : 61} width={23} height={41} rx={5} stroke={t.accent} strokeWidth={3} />
+      <Rect fill={t.surface} x={25} y={floor ? 101 : 61} width={23} height={41} rx={5} stroke={t.accent} strokeWidth={3} />
       <Circle cx={36} cy={floor ? 108 : 68} r={2} fill={t.accent} />
       <Path
         d={floor ? 'M52 108L151 80M52 108L151 144' : 'M52 68L196 12M52 68L196 142'}

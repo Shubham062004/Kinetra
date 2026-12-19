@@ -22,7 +22,7 @@ export function WeeklyActivity({ summary }: { summary: ActivitySummary }) {
   const max = Math.max(1, ...summary.week.map((day) => day.totalReps));
   return (
     <Card>
-      <Label>Last 7 days</Label>
+      <Label>Weekly activity / reps</Label>
       <View className="flex-row justify-between items-end">
         {summary.week.map((day) => (
           <View
@@ -33,9 +33,9 @@ export function WeeklyActivity({ summary }: { summary: ActivitySummary }) {
             <Detail>{day.totalReps}</Detail>
             <View
               className="w-4 rounded "
-              style={{ backgroundColor: t.accent, height: (64 * day.totalReps) / max }}
+              style={{ backgroundColor: day.totalReps ? t.accent : t.border, height: day.totalReps ? (48 * day.totalReps) / max : 2 }}
             />
-            <Detail>{day.date.slice(-2)}</Detail>
+            <Detail>{new Date(day.date+'T12:00:00').toLocaleDateString('en',{weekday:'short'})}</Detail>
           </View>
         ))}
       </View>

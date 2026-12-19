@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
-  Button,
+  Toggle, Button,
   Card,
   DataScreen,
   Detail,
@@ -166,7 +166,7 @@ function Plan({
         <Field label="Allergies (comma separated)" value={allergies} onChangeText={setAllergies} />
         <View className="flex-row items-center justify-between">
           <Label>Intermittent fasting</Label>
-          <Switch accessibilityLabel="Intermittent fasting" value={fasting} onValueChange={setFasting} />
+          <Toggle accessibilityLabel="Intermittent fasting" value={fasting} onValueChange={setFasting} />
         </View>
         <Label>Sex for calorie calculation</Label>
         <Choice choices={['female', 'male'] as const} value={sex} change={setSex} />

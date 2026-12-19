@@ -3,7 +3,6 @@ import { Pressable, View, Text } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import {
   Avatar,
-  Button,
   Card,
   DataScreen,
   Detail,
@@ -92,18 +91,24 @@ export default function Home() {
                 size={28}
                 color={t.accent}
               />
-              <Label>{e.name}</Label>
+              <View style={{flex:1}}><Label>{e.name}</Label></View>
               <Detail>{e.minutes} min</Detail>
             </Pressable>
           ))}
       </View>
       {activity.data && <WeeklyActivity summary={activity.data} />}
-      <Card>
-        <MaterialIcons name="restaurant" color={t.accent} size={26} />
-        <Label>Nutrition</Label>
-        <Detail>Review meals, daily targets and preferences.</Detail>
-        <Button variant="secondary" title="Open diet plan" onPress={() => router.push('/(tabs)/diet-plan')} />
-      </Card>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/(tabs)/diet-plan')}>
+        <Card>
+          <View style={{flexDirection:'row',alignItems:'center',gap:16}}>
+            <MaterialIcons name="restaurant" color={t.accent} size={26} />
+            <View style={{flex:1,gap:4}}>
+              <Label>Nutrition</Label>
+              <Detail>Meals and daily targets</Detail>
+            </View>
+            <MaterialIcons name="chevron-right" color={t.muted} size={24}/>
+          </View>
+        </Card>
+      </Pressable>
     </DataScreen>
   );
 }
