@@ -1,122 +1,61 @@
-/**
- * SkeletonOverlay.jsx
- * Renders a real-time SVG skeleton + joint dots on top of the camera feed.
- * Keypoints are normalised [0,1]; we scale to the actual view dimensions.
- */
+import React, { memo, useEffect, useState, type RefObject } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Svg, { Line } from 'react-native-svg';
+import { confidence, type Point } from '../ml/geometry';
+import type { Severity } from '../features/workout/ml/exerciseEngine';
 
-import React, { useMemo } from 'react';
-import { View, StyleSheet, Dimensions } from 'react-native';
-import Svg, { Circle, Line, G, Text as SvgText } from 'react-native-svg';
-import { SKELETON_CONNECTIONS } from '../ml/postureAnalyzer';
+const segments = [
+  ['left_shoulder', 'right_shoulder'], ['left_hip', 'right_hip'],
+  ...['left_', 'right_'].flatMap(side => [
+    ['shoulder', 'elbow'], ['elbow', 'wrist'], ['shoulder', 'hip'], ['hip', 'knee'], ['knee', 'ankle'],
+  ].map(pair => pair.map(joint => side + joint))),
+];
 
-const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
+export type Frame = { width: number; height: number; points: Point[]; severity: Severity };
 
-const MIN_SCORE = 0.3;
+function smooth(frame: Frame, previous: Frame | null) {
+  if (!previous || previous.height !== frame.height || previous.width !== frame.width) return frame;
+  const severity: Severity = {};
+  const points = frame.points.map(point => {
+    const old = previous.points.find(p => p.name === point.name);
+    const penalty = frame.severity[point.name] ?? 0;
+    severity[point.name] = Math.max(penalty, (previous.severity[point.name] ?? 0) * 0.45);
+    if (!old || old.score < confidence) return point;
+    const weight = point.score < confidence ? 0 : 0.65;
+    return { ...point, x: old.x + weight * (point.x - old.x), y: old.y + weight * (point.y - old.y) };
+  });
+  return { ...frame, points, severity };
+}
 
-// Colour coding by confidence
-const jointColor = (score: number) => {
-  if (score >= 0.7) return '#0df20d';   // green – high confidence
-  if (score >= 0.4) return '#f97316';   // orange – medium
-  return '#ef4444';                      // red – low confidence
-};
+function SkeletonOverlay({ source }: { source: RefObject<Frame | null> }) {
+  const [frame, setFrame] = useState<Frame | null>(null);
+  useEffect(() => {
+    let last: Frame | null = null;
+    const timer = setInterval(() => {
+      const sample = source.current;
+      if (sample === last) return;
+      last = sample;
+      setFrame(previous => sample ? smooth(sample, previous) : null);
+    }, 120);
+    return () => clearInterval(timer);
+  }, [source]);
 
-const boneColor = (scoreA: number, scoreB: number, postureScore: number) => {
-  const minConf = Math.min(scoreA, scoreB);
-  if (minConf < MIN_SCORE) return 'rgba(255,255,255,0.1)';
-  if (postureScore >= 90) return 'rgba(13,242,13,0.7)';
-  if (postureScore >= 70) return 'rgba(249,115,22,0.7)';
-  return 'rgba(239,68,68,0.7)';
-};
+  if (!frame) return null;
+  const { width, height, points, severity } = frame;
+  const map = new Map(points.map(point => [point.name, point]));
+  return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <Svg width="100%" height="100%" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid slice">
+      {segments.map(([from, to]) => {
+        const a = map.get(from), b = map.get(to);
+        if (!a || !b) return null;
+        const risk = Math.max(severity[from] ?? 0, severity[to] ?? 0);
+        const color = Math.min(a.score, b.score) < confidence ? '#A7AFA9'
+          : risk >= 25 ? '#FF5A5F' : risk >= 1 ? '#FFB020' : '#34D399';
+        return <Line key={from + to} x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+          stroke={color} strokeWidth={1.15} strokeLinecap="round" />;
+      })}
+    </Svg>
+  </View>;
+}
 
-const SkeletonOverlay = ({
-  keypoints = [] as any[],
-  postureScore = 0,
-  width = SCREEN_W,
-  height = SCREEN_H,
-  showLabels = false,
-}: {
-  keypoints?: any[];
-  postureScore?: number;
-  width?: number;
-  height?: number;
-  showLabels?: boolean;
-}) => {
-  const kpMap = useMemo(() => {
-    const map: Record<string, any> = {};
-    keypoints.forEach((kp) => { map[kp.name] = kp; });
-    return map;
-  }, [keypoints]);
-
-  if (keypoints.length === 0) return null;
-
-  return (
-    <View style={[styles.overlay, { width, height }]} pointerEvents="none">
-      <Svg width={width} height={height}>
-        {/* ── Bones ───────────────────────────────────────────────── */}
-        <G>
-          {SKELETON_CONNECTIONS.map(([nameA, nameB], idx) => {
-            const a = kpMap[nameA];
-            const b = kpMap[nameB];
-            if (!a || !b || a.score < MIN_SCORE || b.score < MIN_SCORE) return null;
-
-            return (
-              <Line
-                key={`bone-${idx}`}
-                x1={a.x * width}
-                y1={a.y * height}
-                x2={b.x * width}
-                y2={b.y * height}
-                stroke={boneColor(a.score, b.score, postureScore)}
-                strokeWidth={2.5}
-                strokeLinecap="round"
-              />
-            );
-          })}
-        </G>
-
-        {/* ── Joints ──────────────────────────────────────────────── */}
-        <G>
-          {keypoints.map((kp) => {
-            if (kp.score < MIN_SCORE) return null;
-            const cx = kp.x * width;
-            const cy = kp.y * height;
-            const color = jointColor(kp.score);
-
-            return (
-              <G key={`joint-${kp.name}`}>
-                {/* Outer glow ring */}
-                <Circle cx={cx} cy={cy} r={9} fill={`${color}22`} />
-                {/* Main dot */}
-                <Circle cx={cx} cy={cy} r={5} fill={color} />
-                {/* Inner white center */}
-                <Circle cx={cx} cy={cy} r={2} fill="#fff" />
-
-                {showLabels && (
-                  <SvgText
-                    x={cx + 8}
-                    y={cy - 8}
-                    fontSize={8}
-                    fill="rgba(255,255,255,0.7)"
-                    fontWeight="bold"
-                  >
-                    {kp.name.replace('_', ' ')}
-                  </SvgText>
-                )}
-              </G>
-            );
-          })}
-        </G>
-      </Svg>
-    </View>
-  );
-};
-
-const styles = StyleSheet.create({
-  overlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-  },
-});
-
-export default SkeletonOverlay;
+export default memo(SkeletonOverlay);

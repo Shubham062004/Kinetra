@@ -1,541 +1,84 @@
-import React, { useRef, useState, useEffect, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  SafeAreaView,
-  Dimensions,
-  ScrollView,
-  Animated,
-  PanResponder,
-  ActivityIndicator,
-  Alert,
-} from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
-import { MaterialIcons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { randomUUID } from 'expo-crypto';
-import { saveWorkout } from '../src/services/workoutQueue';
-import type { SessionInput } from '../src/features/workout/pending';
-import { useAuthStore } from '../src/store/authStore';
-import { estimateCalories } from '../../backend/src/shared/calories';
-import SkeletonOverlay from '../src/components/SkeletonOverlay';
-import PoseDetectionView from '../src/components/PoseDetectionView';
-import { analyzeExercise, initialState } from '../src/features/workout/ml/exerciseEngine';
+import { useEffect, useState } from 'react';
+import { AppState, Linking, Text, View, Pressable, ScrollView, Alert } from 'react-native';
+import { useCameraPermissions } from 'expo-camera';
+import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { getExerciseById } from '../src/features/workout/config/exerciseConfig';
+import LiveWorkout from '../src/features/workout/LiveWorkout';
+import { Button, Card, DataScreen, Detail, Loading } from '../components/DataScreen';
 
-const { width, height } = Dimensions.get('window');
-
-// Interval between camera 
-// frame captures for ML inference (ms)
-const CAPTURE_INTERVAL_MS = 500;
-
-export default function WorkoutScreen() {
-  const router = useRouter();
-  const params = useLocalSearchParams();
-  const exerciseKey = typeof params.exercise === 'string' ? params.exercise : '';
-  const exercise = getExerciseById(exerciseKey);
-
-  const user = useAuthStore(state => state.user);
-  const [saving, setSaving] = useState(false);
-  const sessionInput = useRef<SessionInput | null>(null);
-  const score = useRef({ sum: 0, count: 0 });
-  const [permission, requestPermission] = useCameraPermissions();
-  const cameraRef = useRef<any>(null);
-  const mlViewRef = useRef<any>(null);
-  const captureRef = useRef<any>(null);
-
-  // ── Workout State ──────────────────────────────────────────────────────────
-  const [reps, setReps] = useState(0);
-  const [time, setTime] = useState(0);
-  const [isPaused, setIsPaused] = useState(true);
-  const [modelReady, setModelReady] = useState(false);
-  const [modelStatus, setModelStatus] = useState('Loading AI model…');
-  const [modelError, setModelError] = useState<string | null>(null);
-  const [humanDetected, setHumanDetected] = useState(false);
-  const [keypoints, setKeypoints] = useState<any[]>([]);
-  const [formAccuracy, setFormAccuracy] = useState(0);
-  const [metrics, setMetrics] = useState<any[]>([]);
-  const [feedback, setFeedback] = useState('Waiting for AI model…');
-
-  const timerRef = useRef<any>(null);
-  const capturingRef = useRef(false);
-  const exerciseStateRef = useRef(initialState);
-
-  // ── Draggable Bottom Sheet ─────────────────────────────────────────────────
-  const MAX_DOWN = height * 0.48;
-  const panY = useRef(new Animated.Value(0)).current;
-
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 10,
-      onPanResponderGrant: () => {
-        panY.setOffset((panY as any)._value || 0);
-        panY.setValue(0);
-      },
-      onPanResponderMove: Animated.event([null, { dy: panY }], { useNativeDriver: false }),
-      onPanResponderRelease: (_, g) => {
-        panY.flattenOffset();
-        const cur = (panY as any)._value || 0;
-        const target =
-          g.dy > 50 || g.vy > 0.5 ? MAX_DOWN :
-            g.dy < -50 || g.vy < -0.5 ? 0 :
-              cur > MAX_DOWN / 2 ? MAX_DOWN : 0;
-        Animated.spring(panY, { toValue: target, useNativeDriver: true, bounciness: 0 }).start();
-      },
-    })
-  ).current;
-
-  const clampedPanY = panY.interpolate({
-    inputRange: [0, MAX_DOWN], outputRange: [0, MAX_DOWN], extrapolate: 'clamp',
-  });
-
-  const toggleBottomSheet = () => {
-    const isUp = ((panY as any)._value || 0) < MAX_DOWN / 2;
-    Animated.spring(panY, { toValue: isUp ? MAX_DOWN : 0, useNativeDriver: true, bounciness: 0 }).start();
-  };
-
-  // ── Timer ──────────────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!isPaused) {
-      timerRef.current = setInterval(() => setTime(p => +(p + 0.1).toFixed(1)), 100);
-    } else {
-      clearInterval(timerRef.current);
-    }
-    return () => clearInterval(timerRef.current);
-  }, [isPaused]);
-
-  // ── Frame Capture Loop → ML WebView ───────────────────────────────────────
-  const captureAndSend = useCallback(async () => {
-    if (capturingRef.current || !cameraRef.current || !mlViewRef.current) return;
-    if (!modelReady) return;
-
-    capturingRef.current = true;
-    try {
-      const photo = await cameraRef.current.takePictureAsync({
-        quality: 0.15,
-        base64: true,
-        skipProcessing: true,
-        exif: false,
-        shutterSound: false, // no click sound
-        flash: 'off',        // no flash burst
-      });
-      if (photo?.base64) {
-        mlViewRef.current.processFrame(photo.base64);
-      }
-    } catch (_) {
-      /* Camera busy — skip frame */
-    } finally {
-      capturingRef.current = false;
-    }
-  }, [modelReady]);
-
-  // Start/stop capture loop
-  useEffect(() => {
-    if (!isPaused && modelReady && permission?.granted) {
-      captureRef.current = setInterval(captureAndSend, CAPTURE_INTERVAL_MS);
-    } else {
-      clearInterval(captureRef.current);
-    }
-    return () => clearInterval(captureRef.current);
-  }, [isPaused, modelReady, permission?.granted, captureAndSend]);
-
-  // ── Receive Keypoints from ML WebView ─────────────────────────────────────
-  const handleKeypoints = useCallback((kps: any[], detected: boolean) => {
-    setHumanDetected(detected);
-    setKeypoints(kps || []);
-
-    if (!kps || kps.length === 0) {
-      setFeedback('No human detected — step into frame');
-      setFormAccuracy(0);
-      setMetrics([]);
-      return;
-    }
-
-    if (!exercise?.ready) return;
-    const currentState = exerciseStateRef.current;
-    
-    // Process exercise using dynamic engine
-    const result = analyzeExercise(exercise.id, kps, currentState);
-
-    if (!result || isPaused || !detected) return;
-    exerciseStateRef.current = result.state;
-    score.current.sum += result.formAccuracy;
-    score.current.count++;
-    setFormAccuracy(result.formAccuracy);
-    setFeedback(result.feedback);
-    if (result.state.reps !== currentState.reps) setReps(result.state.reps);
-  }, [exercise, isPaused]);
-
-  const handleModelReady = useCallback(() => {
-    setModelReady(true);
-    setModelStatus('AI Ready');
-    setFeedback('Press ▶ to start tracking');
-  }, []);
-
-  const handleModelError = useCallback((msg: string) => {
-    setModelError(msg);
-    setFeedback('AI unavailable — check internet');
-  }, []);
-
-  const handleModelStatus = useCallback((msg: string) => {
-    setModelStatus(msg);
-    setFeedback(msg);
-  }, []);
-
-  // ── Backend Save ───────────────────────────────────────────────────────────
-  const handleFinish = async () => {
-    if (!user || !exercise?.ready || time < 1 || saving) return;
-    setSaving(true);
-    setIsPaused(true);
-    sessionInput.current ??= {
-      exerciseId: exercise.id,
-      requestId: randomUUID(),
-      totalReps: reps,
-      durationSeconds: Math.floor(time), completedAt: new Date().toISOString(),
-      formScore: score.current.count ? Math.round(score.current.sum / score.current.count) : null,
-    };
-    const input = sessionInput.current;
-    try {
-      await saveWorkout(user.id, input);
-      router.replace({ pathname: '/workout-summary', params: {
-        exerciseName: exercise.name, totalReps: input.totalReps, duration: input.durationSeconds,
-        caloriesBurned: estimateCalories(exercise.met, input.durationSeconds, user.weight),
-        formAccuracy: input.formScore ?? '',
-      } });
-    } catch {
-      setSaving(false);
-      Alert.alert('Unable to save', 'Free some device storage and tap Finish again.');
-    }
-  };
-
-  // ── Derived colours ────────────────────────────────────────────────────────
-  const scoreColor = formAccuracy >= 90 ? '#0df20d' : formAccuracy >= 70 ? '#f97316' : '#ef4444';
-  const humanColor = humanDetected ? '#0df20d' : 'rgba(255,255,255,0.4)';
-  const badgeLabel = !modelReady ? modelStatus.toUpperCase() : humanDetected ? 'HUMAN DETECTED' : 'SEARCHING…';
-
-  if (!exercise?.ready) {
-    return <SafeAreaView style={styles.safeArea}>
-      <Text style={styles.exerciseTitle}>Tracking is unavailable for this exercise.</Text>
-      <TouchableOpacity onPress={() => router.replace('/workouts')}><Text style={styles.exerciseTitle}>Back to workouts</Text></TouchableOpacity>
-    </SafeAreaView>;
-  }
-
-  // ── Permission Guards ──────────────────────────────────────────────────────
-  if (!permission) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator color="#0df20d" size="large" />
-        <Text style={styles.loadingText}>Initialising Camera…</Text>
-      </View>
-    );
-  }
-
-  if (!permission.granted) {
-    return (
-      <View style={styles.centered}>
-        <MaterialIcons name="camera-alt" size={48} color="#0df20d" />
-        <Text style={styles.loadingText}>Camera access required for AI tracking</Text>
-        <TouchableOpacity style={styles.permissionBtn} onPress={requestPermission}>
-          <Text style={styles.permissionBtnText}>Enable Camera</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
-
-  return (
-    <View style={styles.container}>
-
-      {/* ── Live Camera Feed ───────────────────────────────────────────── */}
-      <CameraView
-        style={StyleSheet.absoluteFillObject}
-        facing="front"
-        ref={cameraRef}
-        mute={true}
-        flash="off"
-        animateShutter={false}
-      />
-
-      {/* ── Skeleton SVG Overlay ──────────────────────────────────────── */}
-      <SkeletonOverlay
-        keypoints={keypoints}
-        postureScore={formAccuracy}
-        width={width}
-        height={height}
-      />
-
-      {/* ── Hidden ML WebView ─────────────────────────────────────────── */}
-      <PoseDetectionView
-        ref={mlViewRef}
-        onKeypoints={handleKeypoints}
-        onModelReady={handleModelReady}
-        onError={handleModelError}
-        onStatus={handleModelStatus}
-      />
-
-      {/* ── Dark gradient for readability ────────────────────────────── */}
-      <LinearGradient
-        colors={['rgba(10,15,10,0.75)', 'rgba(10,15,10,0.05)', 'rgba(10,15,10,0.92)']}
-        style={StyleSheet.absoluteFillObject}
-        pointerEvents="none"
-      />
-
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.topSection}>
-
-          {/* Header */}
-          <View style={styles.header}>
-            <TouchableOpacity style={styles.glassIconBtn} onPress={() => router.back()}>
-              <MaterialIcons name="arrow-back" size={24} color="#FFF" />
-            </TouchableOpacity>
-
-            <View style={styles.headerCenter}>
-              <View style={[styles.liveTrackingBadge, {
-                borderColor: humanDetected ? 'rgba(13,242,13,0.4)' : 'rgba(255,255,255,0.15)',
-              }]}>
-                {!modelReady
-                  ? <ActivityIndicator size={8} color="#f97316" style={{ marginRight: 6 }} />
-                  : <View style={[styles.pulsingDot, { backgroundColor: humanColor }]} />
-                }
-                <Text style={[styles.liveTrackingText, { color: humanDetected ? '#0df20d' : 'rgba(255,255,255,0.5)' }]}>
-                  {badgeLabel}
-                </Text>
-              </View>
-              <Text style={styles.exerciseTitle}>{exercise?.name || 'Workout'}</Text>
-            </View>
-
-            <TouchableOpacity style={styles.glassIconBtn} disabled={sessionInput.current !== null} onPress={() => setIsPaused(p => !p)}>
-              <MaterialIcons name={isPaused ? 'play-arrow' : 'pause'} size={24} color="#FFF" />
-            </TouchableOpacity>
-          </View>
-
-          {/* Rep Counter + Score Ring */}
-          <View style={styles.repContainer}>
-            <View style={[styles.scoreRing, {
-              borderColor: formAccuracy > 0 ? scoreColor : 'rgba(255,255,255,0.2)',
-            }]}>
-              <Text style={styles.repNumber}>{reps}</Text>
-              <Text style={[styles.repLabel, { color: formAccuracy > 0 ? scoreColor : 'rgba(255,255,255,0.4)' }]}>
-                REPS
-              </Text>
-            </View>
-
-            <View style={[styles.feedbackBadge, {
-              backgroundColor: `${formAccuracy > 0 ? scoreColor : '#666'}18`,
-              borderColor: `${formAccuracy > 0 ? scoreColor : '#666'}33`,
-            }]}>
-              <Text style={[styles.feedbackText, {
-                color: formAccuracy > 0 ? scoreColor : 'rgba(255,255,255,0.55)',
-              }]}>
-                {feedback}
-              </Text>
-            </View>
-
-            {formAccuracy > 0 && (
-              <View style={styles.scoreRow}>
-                <Text style={[styles.scoreLabel, { color: scoreColor }]}>FORM</Text>
-                <Text style={[styles.scoreValue, { color: scoreColor }]}>{formAccuracy}%</Text>
-              </View>
-            )}
-          </View>
-
-          <TouchableOpacity style={styles.detailsBounce} onPress={toggleBottomSheet}>
-            <Text style={styles.detailsText}>DASHBOARD</Text>
-            <MaterialIcons name="swipe" size={20} color="rgba(255,255,255,0.5)" />
-          </TouchableOpacity>
-        </View>
-
-        {/* ── Bottom Sheet Dashboard ──────────────────────────────────── */}
-        <Animated.View style={[styles.bottomSheetContainer, { transform: [{ translateY: clampedPanY }] }]}>
-          <ScrollView
-            style={styles.bottomSheet}
-            contentContainerStyle={styles.bottomSheetContent}
-            showsVerticalScrollIndicator={false}
-            bounces={false}
-          >
-            <Animated.View
-              {...panResponder.panHandlers}
-              style={{ paddingBottom: 24, paddingTop: 8, width: '100%', alignItems: 'center' }}>
-              <View style={styles.dragHandle} />
-            </Animated.View>
-
-            {modelError && (
-              <View style={styles.errorBanner}>
-                <MaterialIcons name="wifi-off" size={16} color="#f97316" />
-                <Text style={styles.errorBannerText}>{modelError}</Text>
-              </View>
-            )}
-
-            {/* Time + Score */}
-            <View style={styles.grid2}>
-              <View style={styles.glassPanel}>
-                <View style={styles.panelHeader}>
-                  <MaterialIcons name="timer" size={16} color="#0ea5e9" />
-                  <Text style={styles.panelTitle}>TIME</Text>
-                </View>
-                <View style={styles.metricValueRow}>
-                  <Text style={styles.metricNumber}>{time.toFixed(1)}</Text>
-                  <Text style={[styles.metricUnit, { color: '#0ea5e9' }]}>S</Text>
-                </View>
-                <View style={styles.progressBarBg}>
-                  <View style={[styles.progressBarFill, {
-                    width: `${Math.min(100, (time / 120) * 100)}%`,
-                    backgroundColor: '#0ea5e9',
-                  }]} />
-                </View>
-              </View>
-
-              <View style={styles.glassPanel}>
-                <View style={styles.panelHeader}>
-                  <MaterialIcons name="psychology" size={16} color={scoreColor} />
-                  <Text style={styles.panelTitle}>POSTURE</Text>
-                </View>
-                <View style={styles.metricValueRow}>
-                  <Text style={[styles.metricNumber, { color: scoreColor }]}>{formAccuracy}</Text>
-                  <Text style={[styles.metricUnit, { color: scoreColor }]}>/100</Text>
-                </View>
-                <View style={styles.progressBarBg}>
-                  <View style={[styles.progressBarFill, { width: `${formAccuracy}%`, backgroundColor: scoreColor }]} />
-                </View>
-              </View>
-            </View>
-
-            {/* Joint Metrics */}
-            <View style={styles.glassPanel}>
-              <View style={[styles.panelHeader, { marginBottom: 16 }]}>
-                <MaterialIcons name="analytics" size={16} color="#0df20d" />
-                <Text style={[styles.panelTitle, { flex: 1 }]}>JOINT ANALYSIS</Text>
-                {humanDetected && (
-                  <View style={styles.detectedBadge}>
-                    <View style={styles.detectedDot} />
-                    <Text style={styles.detectedText}>LIVE</Text>
-                  </View>
-                )}
-              </View>
-
-              {metrics.length === 0 ? (
-                <Text style={styles.emptyText}>
-                  {!modelReady
-                    ? `⏳ ${modelStatus}`
-                    : isPaused
-                      ? '▶ Press play to start tracking'
-                      : !humanDetected
-                        ? '👁 Step into camera frame'
-                        : '🔄 Analysing joints…'}
-                </Text>
-              ) : (
-                metrics.map((m, i) => (
-                  <View key={i} style={styles.meterRow}>
-                    <View style={styles.meterTopRow}>
-                      <Text style={styles.meterName}>{m.name}</Text>
-                      <Text style={[styles.meterStatus, { color: m.color }]}>
-                        {m.value}{m.unit}  {m.status}
-                      </Text>
-                    </View>
-                    <View style={styles.progressBarBg}>
-                      <View style={[styles.progressBarFill, {
-                        width: `${Math.max(0, Math.min(100, Math.round((m.fillPct || 0) * 100)))}%`,
-                        backgroundColor: m.color,
-                      }]} />
-                    </View>
-                  </View>
-                ))
-              )}
-            </View>
-
-            {/* Controls */}
-            <View style={styles.controlsBar}>
-              <TouchableOpacity style={styles.controlAction} onPress={() => { 
-                  setReps(0); 
-                  setTime(0); 
-                  exerciseStateRef.current.reps = 0; 
-              }}>
-                <View style={styles.controlIconCircle}>
-                  <MaterialIcons name="restart-alt" size={24} color="#FFF" />
-                </View>
-                <Text style={styles.controlActionText}>RESET</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.playPauseBtn} onPress={() => setIsPaused(p => !p)}>
-                <MaterialIcons name={isPaused ? 'play-arrow' : 'pause'} size={38} color="#000" />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.controlAction}
-                onPress={handleFinish}
-                disabled={saving}
-              >
-                <View style={styles.controlIconCircleRed}>
-                  <MaterialIcons name="stop" size={24} color="#ef4444" />
-                </View>
-                <Text style={[styles.controlActionText, { color: 'rgba(239,68,68,0.8)' }]}>
-                  {saving ? 'SAVING' : 'FINISH'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
-        </Animated.View>
-      </SafeAreaView>
-    </View>
-  );
+function Diagram({ front, floor }: { front: boolean; floor: boolean }) {
+  return <Svg viewBox="0 0 320 185" width="100%" height={210} accessible={false}>
+    <Path d="M16 146H304" stroke="#586359" strokeWidth={1.5} />
+    <Rect x={25} y={floor ? 101 : 61} width={23} height={41} rx={5} stroke="#C1FA49" strokeWidth={3} />
+    <Circle cx={36} cy={floor ? 108 : 68} r={2} fill="#C1FA49" />
+    <Path d={floor ? 'M52 108L151 80M52 108L151 144' : 'M52 68L196 12M52 68L196 142'}
+      stroke="#A7AFA9" strokeDasharray="5 5" />
+    <Circle cx={floor ? 172 : 244} cy={floor ? 91 : 29} r={12} fill="#C1FA49" />
+    <Path stroke="#F4F6F0" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" fill="none"
+      d={floor ? 'M188 98L244 120L289 142M192 101L192 142'
+        : front ? 'M244 49V91L222 141M244 91L266 141M212 82L244 51L276 82'
+        : 'M244 49V91L242 141M245 52L234 87M234 29L228 31'} />
+    <Path d="M36 165H249M42 160L36 165L42 170M243 160L249 165L243 170" fill="none" stroke="#C1FA49" strokeWidth={2} />
+  </Svg>;
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0a0f0a' },
-  centered: { flex: 1, backgroundColor: '#0a0f0a', justifyContent: 'center', alignItems: 'center', padding: 24 },
-  loadingText: { color: '#0df20d', fontSize: 14, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 2, marginTop: 16, textAlign: 'center' },
-  permissionBtn: { backgroundColor: '#0df20d', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 24, marginTop: 20 },
-  permissionBtnText: { color: '#000', fontWeight: 'bold', fontSize: 15 },
-  safeArea: { position: 'absolute', width: '100%', height: '100%', zIndex: 10 },
-  topSection: { height: height * 0.50, justifyContent: 'space-between', paddingBottom: 20 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: 24, paddingTop: 16 },
-  glassIconBtn: { backgroundColor: 'rgba(255,255,255,0.05)', padding: 10, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
-  headerCenter: { alignItems: 'center' },
-  liveTrackingBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.08)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1, marginBottom: 4 },
-  pulsingDot: { width: 6, height: 6, borderRadius: 3, marginRight: 6 },
-  liveTrackingText: { fontSize: 10, fontWeight: 'bold', letterSpacing: 1.5 },
-  exerciseTitle: { color: '#FFF', fontSize: 18, fontWeight: 'bold', letterSpacing: 0.5 },
-  repContainer: { alignItems: 'center', gap: 10 },
-  scoreRing: { width: 160, height: 160, borderRadius: 80, borderWidth: 4, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.3)' },
-  repNumber: { fontSize: 72, fontWeight: 'bold', color: '#FFF', lineHeight: 80 },
-  repLabel: { fontSize: 14, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 2 },
-  feedbackBadge: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
-  feedbackText: { fontWeight: 'bold', fontSize: 13 },
-  scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  scoreLabel: { fontSize: 12, fontWeight: 'bold', letterSpacing: 2 },
-  scoreValue: { fontSize: 22, fontWeight: 'bold' },
-  detailsBounce: { alignItems: 'center', opacity: 0.7 },
-  detailsText: { color: 'rgba(255,255,255,0.5)', fontSize: 10, fontWeight: 'bold', letterSpacing: 2, marginBottom: 2 },
-  bottomSheetContainer: { flex: 1, backgroundColor: 'rgba(10,15,10,0.96)', borderTopLeftRadius: 40, borderTopRightRadius: 40, borderTopWidth: 1, borderColor: 'rgba(255,255,255,0.08)', marginTop: -20, overflow: 'hidden' },
-  bottomSheet: { flex: 1 },
-  bottomSheetContent: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 40 },
-  dragHandle: { width: 48, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.2)', alignSelf: 'center', marginBottom: 20 },
-  errorBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(249,115,22,0.1)', borderWidth: 1, borderColor: 'rgba(249,115,22,0.2)', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 14 },
-  errorBannerText: { color: '#f97316', fontSize: 12, flex: 1 },
-  grid2: { flexDirection: 'row', gap: 14, marginBottom: 14 },
-  glassPanel: { flex: 1, backgroundColor: 'rgba(255,255,255,0.04)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', borderRadius: 22, padding: 18, marginBottom: 14 },
-  panelHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  panelTitle: { color: 'rgba(255,255,255,0.45)', fontSize: 9, fontWeight: 'bold', letterSpacing: 1, marginLeft: 6 },
-  metricValueRow: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 8 },
-  metricNumber: { fontSize: 30, fontWeight: 'bold', color: '#FFF' },
-  metricUnit: { fontSize: 11, fontWeight: 'bold', marginLeft: 4 },
-  progressBarBg: { height: 4, width: '100%', backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 2, overflow: 'hidden' },
-  progressBarFill: { height: '100%', borderRadius: 2 },
-  detectedBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(13,242,13,0.1)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(13,242,13,0.2)' },
-  detectedDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#0df20d', marginRight: 4 },
-  detectedText: { color: '#0df20d', fontSize: 8, fontWeight: 'bold', letterSpacing: 1 },
-  emptyText: { color: 'rgba(255,255,255,0.35)', fontSize: 13, textAlign: 'center', paddingVertical: 16, fontStyle: 'italic' },
-  meterRow: { marginBottom: 14 },
-  meterTopRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
-  meterName: { color: 'rgba(255,255,255,0.55)', fontSize: 10, fontWeight: 'bold', letterSpacing: 1 },
-  meterStatus: { fontSize: 10, fontWeight: 'bold' },
-  controlsBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginTop: 10 },
-  controlAction: { alignItems: 'center', gap: 6 },
-  controlIconCircle: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', justifyContent: 'center', alignItems: 'center' },
-  controlIconCircleRed: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(239,68,68,0.1)', borderWidth: 1, borderColor: 'rgba(239,68,68,0.2)', justifyContent: 'center', alignItems: 'center' },
-  controlActionText: { color: 'rgba(255,255,255,0.45)', fontSize: 9, fontWeight: 'bold', letterSpacing: 1 },
-  playPauseBtn: { width: 72, height: 72, borderRadius: 36, backgroundColor: '#0df20d', justifyContent: 'center', alignItems: 'center', shadowColor: '#0df20d', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.5, shadowRadius: 20 },
-});
+export default function WorkoutScreen() {
+  const { exercise: id } = useLocalSearchParams<{ exercise: string }>();
+  const exercise = getExerciseById(id);
+  const router = useRouter();
+  const [permission, request, refresh] = useCameraPermissions();
+  const [started, setStarted] = useState(false);
+
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', status => {
+      if (status === 'active') void refresh();
+    });
+    return () => listener.remove();
+  }, [refresh]);
+
+  if (!exercise?.ready || !exercise.aiTracked) return <DataScreen title="Workout unavailable">
+    <Button title="Back to workouts" onPress={() => router.replace('/workouts')} />
+  </DataScreen>;
+
+  const front = ['lateralraise', 'shoulderpress'].includes(id);
+  const floor = id === 'pushup';
+  const back = () => router.canGoBack() ? router.back() : router.replace('/workouts');
+  if (!started) return <ScrollView className="flex-1 bg-[#090B0C]" contentContainerStyle={{ padding: 24, gap: 20 }}>
+    <Pressable onPress={back} accessibilityRole="button"><Text className="text-[#C1FA49]">Back to workouts</Text></Pressable>
+    <Text className="text-white text-4xl font-bold">{exercise.name}</Text>
+    <View className="bg-[#151A17] rounded-3xl p-4">
+      <Diagram front={front} floor={floor} />
+      <Text className="text-[#C1FA49] text-center text-lg font-bold">About 2 metres away</Text>
+    </View>
+    <Text className="text-white text-2xl font-bold">{front ? 'Front view' : 'Side view'}</Text>
+    <Text className="text-[#F4F6F0] text-lg">
+      Prop your phone upright at {floor ? 'floor level' : 'hip height'} with the screen facing you.
+      {front ? ' Face the camera.' : ' Turn sideways to the camera.'}
+    </Text>
+    <Text className="text-[#A7AFA9] text-base">
+      Keep your whole body in view{front ? ', including your hands at full reach' : ', from head to feet'}.
+      {id === 'lunges' ? ' Keep the working leg nearest the camera.' : ''}
+    </Text>
+    <Pressable className="bg-[#C1FA49] p-4 rounded-2xl mb-6" accessibilityRole="button"
+      onPress={() => {
+        setStarted(true);
+        if (permission?.status === 'undetermined') void request();
+      }}>
+      <Text className="text-[#090B0C] text-lg text-center font-bold">Start</Text>
+    </Pressable>
+  </ScrollView>;
+  if (!permission) return <DataScreen title="Checking camera"><Loading /></DataScreen>;
+  if (!permission.granted) return <DataScreen title="Camera access needed">
+    <Card>
+      <Detail>Allow camera access to count reps and check form. In Expo Go, open Permissions and enable Camera.</Detail>
+      {permission.canAskAgain && <Button title="Allow camera" onPress={() => void request()} />}
+      <Button title="Open settings" onPress={() => void Linking.openSettings().catch(() => Alert.alert('Open the camera permissions in your phone settings.'))} />
+    </Card>
+    <Button title="Back to workouts" onPress={back} />
+  </DataScreen>;
+  return <>
+    <Stack.Screen options={{ gestureEnabled: false }} />
+    <LiveWorkout key={exercise.id} exercise={exercise} onExit={back} />
+  </>;
+}
