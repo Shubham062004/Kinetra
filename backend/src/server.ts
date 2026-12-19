@@ -16,6 +16,7 @@ import { protect } from './middleware/authMiddleware';
 import connectDB from './config/db';
 
 const app: Express = express();
+app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
 
 // Middleware
@@ -45,7 +46,7 @@ const limiter = rateLimit({
     legacyHeaders: false,
     skip: (req) => req.method === 'OPTIONS', // Skip preflight requests
 });
-app.use('/api/auth', limiter);
+app.use('/api', limiter);
 
 app.use('/api', (_req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
