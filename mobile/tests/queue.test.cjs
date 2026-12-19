@@ -1,6 +1,5 @@
-const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createQueue } = require('../dist/tests/features/workout/services/pending');
+const { createQueue } = require('@/features/workout/services/pending');
 
 function memory() {
   const map = new Map();

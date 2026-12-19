@@ -1,6 +1,5 @@
-const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { tokens } = require('../dist/tests/shared/theme/tokens');
+const { tokens } = require('@/shared/theme/tokens');
 
 function luminance(hex) {
   return hex.slice(1).match(/../g).reduce((sum, pair, i) => {

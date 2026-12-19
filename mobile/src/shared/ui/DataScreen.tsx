@@ -311,8 +311,7 @@ export function Toast({ children }: Content) {
   );
 }
 export { Input as Field, Skeleton as Loading, ErrorState as LoadError };
-export const minutes = (seconds: number) =>
-  (seconds / 60).toLocaleString(undefined, { maximumFractionDigits: 1 });
+export { minutes } from '@/shared/utils/format';
 
 export function Toggle(props: SwitchProps) {
   const t = useTheme();
