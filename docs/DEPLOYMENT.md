@@ -12,7 +12,7 @@ If using cron-job.org, schedule an HTTPS GET to `/health` at the interval permit
 
 ## Android builds through EAS
 
-From `mobile`:
+The build profiles use EAS-managed signing and Node.js 22. From `mobile`, run the following commands.
 
 ```sh
 npx eas-cli whoami
@@ -23,4 +23,4 @@ npx eas-cli build --platform android --profile preview
 
 Set the API value to the public HTTPS Render URL with the `/api/` suffix. Create that variable only if missing. Configure the same variable in the production environment before building an AAB. The preview profile produces an internal APK and production produces an app bundle. Use EAS-managed credentials and accept the new Android keystore prompt on a new project. Native Google login requires matching OAuth client IDs and the signing fingerprint.
 
-Open the successful preview build link on Android and install the APK, or run `adb install -r path/to/kinetra.apk` with a USB-connected device. Follow the [phone QA checklist](TESTING.md).
+Open the signed Android preview in [GitHub Releases](https://github.com/Shubham062004/Kinetra/releases) or on its EAS build page and install the APK, or run `adb install -r path/to/kinetra.apk` with a USB-connected device. Follow the [phone QA checklist](TESTING.md).

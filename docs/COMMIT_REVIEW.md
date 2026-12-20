@@ -4,6 +4,18 @@ Reviewed commits reachable from release branches and tags. GitHub-generated merg
 
 | Commit | Subject | Review |
 |---|---|---|
+| 252e800 | fix(mobile): restore Metro file-based asset loading | Pass |
+| 6b71f46 | test(api): cover account settings and provider journeys | Pass |
+| 75169b8 | fix(android): restore Expo template extraction during prebuild | Pass |
+| a1489ca | Merge pull request #14 from Shubham062004/v3/8-verification | GitHub merge subject |
+| 8d2e7cb | chore(test): declare the integration test environment | Pass |
+| 9c921bf | docs(release): reflect the current product version | Pass |
+| ea04019 | fix(deps): constrain Expo tools to patched dependencies | Pass |
+| 3b09c28 | fix(mobile): use the named Axios client factory | Pass |
+| 049b38e | fix(test): load the MongoDB driver outside the Jest sandbox | Pass |
+| 02b57fd | docs(release): record verification and handover | Pass |
+| a0b02b3 | fix(release): use a valid preview version increment | Pass |
+| 7de5581 | chore(release): prepare version 3.0.1 | Pass |
 | a9c46b4 | chore(deps): apply compatible security updates | Pass |
 | 0394ce5 | fix(profile): clear local data after account deletion | Pass |
 | 27be084 | fix(workout): constrain the pose WebView bridge | Pass |

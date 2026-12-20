@@ -14,6 +14,6 @@ The camera takes frames, resizes them to a maximum side of 192 pixels, and sends
 | `deadlift` | Hip ≤100, then ≥160 with knee ≥150 | Shin tilt at most 22 and hip angle at least 45 |
 | `lunges` | Knee ≤100, then ≥160 | Torso tilt at most 20 and knee angle at least 65 |
 
-The engine detects shallow reversals, scores form separately from counting, and aggregates fault episodes. The UI smooths tracked segments and displays confidence and severity. The session summary averages scored frames and shows the two most frequent fault cues.
+The engine detects shallow reversals, scores form separately from counting, and aggregates fault episodes. The UI smooths tracked segments and displays confidence and severity. The session summary averages scored frames and shows the two most frequent fault cues. The native app validates frame messages before consuming landmarks. Camera input stays in the local WebView. See the security audit for the CDN verification and physical-device gates.
 
 Add a stable ID in the [exercise catalog](../mobile/src/features/workout/config/exercises.json), then add its state transitions, landmarks, penalties and setup guidance using the [rules](../mobile/src/features/workout/ml/rules.ts) and [workout screen](../mobile/src/features/workout/components/WorkoutScreen.tsx). Add complete, shallow, poor-form and low-confidence cases to the [tests](../mobile/tests/workouts.test.cjs). Enable `ready` and `aiTracked` after verification. Both flags are currently false for Crunches and Planks.

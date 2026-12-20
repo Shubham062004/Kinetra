@@ -95,8 +95,8 @@ Numbering follows the attached guide. The guide is a source of acceptance criter
 | 7d.3 | Authenticated EAS preview build | External build service; no live backend calls | Pass |
 | 7d.4 | Main merge, tag and release notes | Git and GitHub release | Pass |
 | 7d.5 | Owner install and QA steps | Release checklist and testing guide | Pass |
-| 8a.A | Repository, commits, history scan and traceability | Quality report; legacy branch exception above | Fail |
-| 8a.B | Coverage targets and dependency checks | Quality report; unresolved coverage and advisory rows | Fail |
+| 8a.A | Repository, commits, history scan and traceability | Quality report and commit review. Historical phase 1 branch exception above | Fail |
+| 8a.B | Coverage targets and dependency checks | Coverage targets passed. Five high and 21 moderate mobile advisory entries remain | Fail |
 | 8a.C | Local route validation and lifecycle | API integration suite | Pass |
 | 8a.D | Edge cases and phone list | Integration tests, report timings and TESTING.md | Pass |
 | 8b.1–9 | Defensive account, input, headers and dependencies checks | Security audit; limits listed per check | Fail |
