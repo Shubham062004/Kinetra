@@ -14,6 +14,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Remove locally stored coach messages and pending workouts after account deletion.
+- Restore Expo Android template extraction and PNG asset loading during release builds.
 
 ## [3.0.0] - 2026-12-20
 

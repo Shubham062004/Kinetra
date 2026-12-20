@@ -2,6 +2,7 @@
 
 Use a disposable test account on a matching backend. Install the signed preview APK from [GitHub Releases](https://github.com/Shubham062004/Kinetra/releases), or use `npx expo start --go -c` in `mobile` for the local backend. Verify the signed APK against an authorized, matching HTTPS test deployment. Save the device, Android version, build and results for each check. Use test profiles when testing the coach with a free Gemini key.
 
+- [ ] Verify the app reports version 3.0.1 and opens the Android camera permission prompt without requesting microphone or legacy storage access.
 - [ ] Register, reject duplicate email, sign out, sign in, reject a wrong password, and reopen with a saved session.
 - [ ] Request password reset, enter a valid six-digit code, set a new password, and sign in. Separately check expiry, five wrong attempts, and resend cooldown.
 - [ ] Test granted and denied camera access. For each exercise below, use the setup instructions and perform five controlled reps with clear start and finish positions. Repeat with short range and confirm the cue or count changes where expected.

@@ -1,6 +1,6 @@
 # HTTP API
 
-The API returns `{ success: true, data }` or `{ success: false, error: { code, message } }`. Protected routes require `Authorization: Bearer <token>` and an existing account. The primary mobile base URL ends in `/api/`. All paths below are absolute.
+The API returns `{ success: true, data }` or `{ success: false, error: { code, message } }`. Protected routes require `Authorization: Bearer <token>` and an existing account. Tokens expire after seven days and are invalidated by a password change or reset. The primary mobile base URL ends in `/api/`. All paths below are absolute.
 
 Common errors include 400 `INVALID_REQUEST` for validation failure, 401 `UNAUTHORIZED` for missing or rejected authentication, 403 `FORBIDDEN` for a blocked origin, 429 `RATE_LIMITED` for request limits, and 500 `SERVER_ERROR`. JSON bodies are limited to 100 kB. Unmatched routes return 404 `NOT_FOUND`. Additional endpoint errors are listed below.
 
