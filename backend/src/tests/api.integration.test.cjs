@@ -12,6 +12,7 @@ process.env.BREVO_API_KEY = 'mock';
 process.env.MAIL_FROM_EMAIL = 'no-reply@example.test';
 process.env.MAIL_FROM_NAME = 'Kinetra';
 process.env.GEMINI_API_KEY = 'mock';
+process.env.GOOGLE_CLIENT_IDS = 'local-test-client';
 
 const { createApp } = require('../../dist/app');
 const User = require('../../dist/models/User').default;
@@ -260,6 +261,109 @@ test('every registered endpoint rejects an unexpected query field', async () => 
             .expect(400);
         expect(response.body.error.code).toBe('INVALID_REQUEST');
     }
+});
+
+test('a new account can edit its profile and preferences and sees consistent empty activity', async () => {
+    await http.get('/').expect(200);
+    await http.get('/health?deep=1').expect(200);
+    const account = await register('profile');
+    const auth = { Authorization: account.auth };
+    const changes = { name: 'José', primaryGoal: 'Maintain', weeklyCommitment: 7 };
+    const updated = await http.put('/api/user/profile').set(auth).send(changes).expect(200);
+    expect(updated.body.data).toMatchObject(changes);
+    await http.patch('/api/user/settings').set(auth).send({ notifications: false }).expect(200);
+    const profile = await http.get('/api/auth/me').set(auth).expect(200);
+    expect(profile.body.data).toMatchObject({ ...changes, preferences: { notifications: false } });
+    const stats = await http.get('/api/user/stats').set(auth).expect(200);
+    expect(stats.body.data).toEqual({ workouts: 0, durationSeconds: 0, totalReps: 0, calories: 0 });
+    for (const path of ['/api/dashboard/summary', '/api/progress/weekly', '/api/workouts/activity']) {
+        const result = await http.get(path).set(auth).expect(200);
+        expect(result.body.data).toMatchObject({ totals: stats.body.data, averageScore: null, streak: 0 });
+        expect(result.body.data.week).toHaveLength(7);
+    }
+    await http.put('/api/user/profile').set(auth).send({ weeklyCommitment: 8 }).expect(400);
+    await http.put('/api/user/profile').set(auth).send({ email: 'another@example.test' }).expect(400);
+});
+
+test('catalog, history and workout input enforce page and duration boundaries', async () => {
+    const account = await register('boundaries');
+    const auth = { Authorization: account.auth };
+    const results = await http.get('/api/workouts?search=squat&limit=1').set(auth).expect(200);
+    expect(results.body.data).toHaveLength(1);
+    const last = await http.get('/api/workouts?offset=100000').set(auth).expect(200);
+    expect(last.body.data).toEqual([]);
+    for (const path of ['/api/workouts', '/api/workouts/history']) {
+        for (const limit of [-1, 0, 101]) await http.get(path).set(auth).query({ limit }).expect(400);
+    }
+    await http.get('/api/workouts/history?cursor=invalid').set(auth).expect(400);
+    const session = {
+        exerciseId: 'squats',
+        requestId: randomUUID(),
+        totalReps: 0,
+        durationSeconds: 86_400,
+        formScore: null,
+    };
+    await http
+        .post('/api/workouts/session')
+        .set(auth)
+        .send({ ...session, durationSeconds: 86_401 })
+        .expect(400);
+    await http
+        .post('/api/workouts/session')
+        .set(auth)
+        .send({ ...session, exerciseId: 'planks' })
+        .expect(400);
+    await http.post('/api/workouts/session').set(auth).send(session).expect(201);
+    const totals = await http.get('/api/user/stats').set(auth).expect(200);
+    expect(totals.body.data).toMatchObject({ workouts: 1, totalReps: 0, durationSeconds: 86_400 });
+});
+
+test('Google sign-in accepts verified local provider fixtures and rejects unverified email', async () => {
+    const { OAuth2Client } = require('google-auth-library');
+    const email = 'identity@example.test';
+    const verify = jest.spyOn(OAuth2Client.prototype, 'verifyIdToken');
+    verify.mockResolvedValueOnce({ getPayload: () => ({ email, email_verified: false }) });
+    await http.post('/api/auth/google').send({ idToken: 'local-fixture' }).expect(401);
+    verify.mockResolvedValue({ getPayload: () => ({ email, email_verified: true, name: 'Identity' }) });
+    const signedIn = await http.post('/api/auth/google').send({ idToken: 'local-fixture' }).expect(200);
+    expect(signedIn.body.data.user.email).toBe(email);
+    expect(verify).toHaveBeenCalledWith({ idToken: 'local-fixture', audience: ['local-test-client'] });
+    await http.post('/api/auth/google').send({ idToken: 'local-fixture' }).expect(200);
+    expect(await User.countDocuments({ email })).toBe(1);
+});
+
+test('coach and the alternate diet route return structured data with the provider mocked', async () => {
+    const account = await register('nutrition');
+    const auth = { Authorization: account.auth };
+    const reply = { type: 'text', message: 'Use a controlled tempo.' };
+    global.fetch.mockResolvedValueOnce(
+        Response.json({
+            status: 'completed',
+            steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify({ reply }) }] }],
+        }),
+    );
+    const chat = await http.post('/api/ai/chat').set(auth).send({ message: 'Help with squats' }).expect(200);
+    expect(chat.body.data).toEqual(reply);
+    await http
+        .post('/api/ai/chat')
+        .set(auth)
+        .send({ message: 'a'.repeat(1001) })
+        .expect(400);
+    await http
+        .put('/api/diet/preferences')
+        .set(auth)
+        .send({
+            allergies: [],
+            intermittentFasting: false,
+            equationSex: 'male',
+            activity: 'light',
+        })
+        .expect(200);
+    const generated = await http.post('/api/ai/diet/generate').set(auth).expect(201);
+    const saved = await http.get('/api/diet').set(auth).expect(200);
+    expect(saved.body.data).toEqual(generated.body.data);
+    await http.post('/api/diet/generate').set(auth).expect(429);
+    expect(mealRequests).toBe(1);
 });
 
 test('login, settings, workout and diet reject unexpected body field types', async () => {
