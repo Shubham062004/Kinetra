@@ -6,7 +6,8 @@ import Constants from 'expo-constants';
 import {
   Chip,
   Toast,
-  Toggle, Button,
+  Toggle,
+  Button,
   Card,
   DataScreen,
   Detail,
@@ -38,7 +39,17 @@ export default function Settings() {
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: () => remove.mutate(undefined, { onSuccess: logout }),
+        onPress: () =>
+          remove.mutate(undefined, {
+            onSuccess: (results) => {
+              if (results.some((result) => result.status === 'rejected')) {
+                Alert.alert(
+                  'Account deleted',
+                  'Some local data could not be cleared. Clear Kinetra storage in your phone settings.',
+                );
+              }
+            },
+          }),
       },
     ]);
 

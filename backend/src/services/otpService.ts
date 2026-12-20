@@ -55,6 +55,7 @@ export async function verifyCode(email: string, otp: string, newPassword?: strin
         { ...current, otp_expires_at: { $gt: new Date() } },
         {
             $set: { password },
+            $inc: { sessionVersion: 1 },
             $unset: resetFields,
         },
     );

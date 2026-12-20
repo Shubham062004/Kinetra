@@ -15,7 +15,13 @@ export const protect: RequestHandler = async (req, res, next) => {
     } catch {
         identity = undefined;
     }
-    if (!identity || !await User.exists({ _id: identity.id })) {
+    if (
+        !identity ||
+        !(await User.exists({
+            _id: identity.id,
+            sessionVersion: identity.version === 0 ? { $in: [0, null] } : identity.version,
+        }))
+    ) {
         fail(res, 401, 'UNAUTHORIZED', 'Authentication required');
         return;
     }

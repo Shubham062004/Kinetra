@@ -34,6 +34,17 @@ export function historyStore(store: Store, userId: string) {
         return JSON.parse(chunks.join('')) as unknown;
       }));
     },
+    async clear() {
+      const operation = writes.then(async () => {
+        for (const [id, count] of await index()) {
+          await Promise.all(Array.from({ length: count }, (_, n) => store.removeItem(part(id, n))));
+        }
+        await store.removeItem(key);
+        await store.removeItem('ai_chat_history_' + userId);
+      });
+      writes = operation.catch(() => {});
+      return operation;
+    },
     append(message: unknown) {
       const operation = writes.then(async () => {
         const rows = await index();

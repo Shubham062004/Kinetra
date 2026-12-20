@@ -1,8 +1,12 @@
 import React, { forwardRef, memo, useImperativeHandle, useRef } from 'react';
 import { WebView } from 'react-native-webview';
-import type { Point } from '@/features/workout/ml/geometry';
+import {
+  allowPoseNavigation,
+  parsePoseMessage,
+  type Detection,
+} from '@/features/workout/services/poseBridge';
 
-export type Detection = { id: number; points: Point[]; width: number; height: number; inferenceMs: number };
+export type { Detection } from '@/features/workout/services/poseBridge';
 export type PoseDetectionHandle = { processFrame: (jpeg: string, id: number) => void };
 type Props = {
   onFrame: (sample: Detection) => void;
@@ -11,7 +15,8 @@ type Props = {
   onModelStage: () => void;
 };
 
-const source = { html: `<!doctype html><html><head><meta charset="utf-8"></head><body>
+const source = {
+  html: `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <script>
 const post = message => window.ReactNativeWebView.postMessage(JSON.stringify(message));
 function script(src) {
@@ -55,32 +60,58 @@ async function start() {
   post({type:'ready'});
 }
 start().catch(() => post({type:'error'}));
-</script></body></html>` };
+</script></body></html>`,
+};
 
 const PoseDetectionView = forwardRef<PoseDetectionHandle, Props>(function PoseDetectionView(
-  { onFrame, onReady, onError, onModelStage }, ref,
+  { onFrame, onReady, onError, onModelStage },
+  ref,
 ) {
   const view = useRef<WebView>(null);
-  useImperativeHandle(ref, () => ({
-    processFrame(jpeg, id) {
-      view.current?.injectJavaScript(`window.processFrame(${JSON.stringify(jpeg)},${id});true;`);
-    },
-  }), []);
+  useImperativeHandle(
+    ref,
+    () => ({
+      processFrame(jpeg, id) {
+        view.current?.injectJavaScript(`window.processFrame(${JSON.stringify(jpeg)},${id});true;`);
+      },
+    }),
+    [],
+  );
 
-  return <WebView ref={view} source={source} originWhitelist={['*']}
-    containerStyle={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}
-    onError={onError} onRenderProcessGone={onError} onContentProcessDidTerminate={onError}
-    onMessage={event => {
-      try {
-        const message = JSON.parse(event.nativeEvent.data);
-        switch (message.type) {
-          case 'frame': onFrame(message); break;
-          case 'model': onModelStage(); break;
-          case 'ready': onReady(); break;
-          default: onError();
+  // The WebView hands unlisted origins to the OS. Intercept every navigation locally.
+  return (
+    <WebView
+      ref={view}
+      source={source}
+      originWhitelist={['*']}
+      onShouldStartLoadWithRequest={({ url }) => allowPoseNavigation(url)}
+      allowFileAccess={false}
+      allowFileAccessFromFileURLs={false}
+      allowUniversalAccessFromFileURLs={false}
+      mixedContentMode="never"
+      setSupportMultipleWindows={false}
+      containerStyle={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}
+      onError={onError}
+      onRenderProcessGone={onError}
+      onContentProcessDidTerminate={onError}
+      onMessage={(event) => {
+        const message = parsePoseMessage(event.nativeEvent.data);
+        switch (message?.type) {
+          case 'frame':
+            onFrame(message);
+            break;
+          case 'model':
+            onModelStage();
+            break;
+          case 'ready':
+            onReady();
+            break;
+          default:
+            onError();
         }
-      } catch { onError(); }
-    }} />;
+      }}
+    />
+  );
 });
 
 export default memo(PoseDetectionView);

@@ -35,6 +35,10 @@ export function createQueue(storage: Storage, upload: (userId: string, input: Se
       await storage.setItem(key, JSON.stringify(input));
       return () => send(userId, key, input);
     },
+    async clear(userId: string) {
+      const keys = (await storage.getAllKeys()).filter(key => key.startsWith(prefix(userId)));
+      await Promise.all(keys.map(key => storage.removeItem(key)));
+    },
     async retry(userId: string) {
       const keys = (await storage.getAllKeys()).filter(key => key.startsWith(prefix(userId)));
       let saved = 0, pending = 0;

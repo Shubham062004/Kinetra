@@ -44,8 +44,8 @@ function checkPassword(password: string) {
     if (!isStrongPassword(password)) throw new ServiceError(400, 'INVALID_REQUEST', passwordHint);
 }
 
-function signedIn(user: Parameters<typeof profile>[0]) {
-    return { user: profile(user), token: generateToken(user._id.toString()) };
+function signedIn(user: Parameters<typeof profile>[0] & { sessionVersion?: number }) {
+    return { user: profile(user), token: generateToken(user._id.toString(), user.sessionVersion ?? 0) };
 }
 
 export async function register(input: z.infer<typeof schemas.register>) {
@@ -112,6 +112,7 @@ export async function changePassword(id: string, current: string, next: string) 
         { _id: user._id, password: user.password },
         {
             $set: { password: await hashPassword(next) },
+            $inc: { sessionVersion: 1 },
             $unset: resetFields,
         },
     );

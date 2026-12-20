@@ -35,3 +35,13 @@ test('concurrent workouts persist independently and storage failures reach the c
   storage.setItem = async () => { throw Error('full'); };
   await assert.rejects(queue.enqueue('a', session), /full/);
 });
+
+test('clearing a deleted account removes its pending workouts only', async () => {
+  const storage = memory();
+  const queue = createQueue(storage, async () => {});
+  await queue.enqueue('a', session);
+  await queue.enqueue('b', session);
+  await queue.clear('a');
+  assert.deepEqual(await queue.retry('a'), { saved: 0, pending: 0 });
+  assert.deepEqual(await queue.retry('b'), { saved: 1, pending: 0 });
+});

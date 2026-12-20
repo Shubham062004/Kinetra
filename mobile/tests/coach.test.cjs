@@ -21,3 +21,19 @@ test('keeps only the last 50 messages, in order, isolated by account, across res
   await assert.rejects(history.append(entries[0]));
   assert.deepEqual(await history.read(), entries.slice(-50));
 });
+
+test('clearing a deleted account erases its index and every saved chunk', async () => {
+  const values = new Map();
+  const store = {
+    getItem: async key => values.get(key) ?? null,
+    setItem: async (key, value) => values.set(key, value),
+    removeItem: async key => values.delete(key),
+  };
+  const history = historyStore(store, 'a');
+  await history.append({ content: 'sample '.repeat(200) });
+  await historyStore(store, 'b').append({ content: 'separate' });
+  await history.clear();
+  assert.ok(![...values.keys()].some(key => key === 'coach_v2_a' || key.startsWith('coach_v2_a_')));
+  assert.deepEqual(await history.read(), []);
+  assert.deepEqual(await historyStore(store, 'b').read(), [{ content: 'separate' }]);
+});

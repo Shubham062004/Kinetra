@@ -1,4 +1,4 @@
-# Kinetra 3.0.0 product requirements
+# Kinetra product requirements
 
 Kinetra helps people use a phone camera to count reps, see form cues and track workout consistency. The primary flow is account setup, exercise selection, camera setup, workout, summary and review in Progress or History.
 

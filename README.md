@@ -23,11 +23,11 @@ flowchart LR
 
 ## Quick start
 
-Use Node.js 22 and a running MongoDB instance. Keep the repository layout intact because both packages use the exercise catalog and shared contracts.
+Use Node.js 22 and a running MongoDB instance. For local QA, use a disposable local database and point the app only to that API. Keep the repository layout intact because both packages use the exercise catalog and shared contracts.
 
 1. In `backend`, run `npm ci` and copy `.env.example` to `.env`. Configure MongoDB and a locally generated JWT secret, then run `npm run dev`.
 2. In `mobile`, run `npm ci` and copy `.env.example` to `.env.local`. Set the API URL to a host reachable by your phone, including `/api/`.
-3. Run `npx expo start --go -c` and scan the QR code in Expo Go. Confirm the backend responds to `GET /health`.
+3. Run `npx expo start --go -c` and scan the QR code in Expo Go. Confirm the backend responds to `GET /health`. For Android on the same Wi-Fi, use the computer’s LAN IP in `EXPO_PUBLIC_API_URL`, for example `http://192.168.1.20:5000/api/`. A signed APK requires HTTPS.
 
 | Variable | Purpose |
 |---|---|
@@ -51,6 +51,10 @@ Both packages support `npm run lint`, `npm run typecheck`, `npm test` and `npm r
 - `mobile/src/features` contains auth, workout, coach, diet, progress and profile.
 - `mobile/src/shared` contains UI, theme, configuration, API and utilities.
 - `backend/src` contains config, middleware, validators, routes, controllers, services, models, utilities and tests.
+
+## Android preview
+
+Get the signed APK from the Assets section of the [Kinetra releases](https://github.com/Shubham062004/Kinetra/releases) page. See the [release checklist](docs/RELEASE_CHECKLIST.md) for device checks and the production verdict.
 
 ## Screenshots
 

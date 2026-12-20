@@ -8,7 +8,8 @@
       "developmentClient": true,
       "distribution": "internal",
       "credentialsSource": "remote",
-      "environment": "development"
+      "environment": "development",
+      "node": "22.24.0"
     },
     "preview": {
       "distribution": "internal",
@@ -16,7 +17,9 @@
         "buildType": "apk"
       },
       "credentialsSource": "remote",
-      "environment": "preview"
+      "environment": "preview",
+      "autoIncrement": true,
+      "node": "22.24.0"
     },
     "production": {
       "autoIncrement": true,
@@ -24,7 +27,8 @@
       "environment": "production",
       "android": {
         "buildType": "app-bundle"
-      }
+      },
+      "node": "22.24.0"
     }
   },
   "submit": {
