@@ -22,6 +22,16 @@ test('Expo can unpack the SDK Android template used by EAS prebuild', () => {
   }
 }, 30000);
 
+test('Metro reads PNG dimensions from a file path during Android export', () => {
+  const checkAsset = `
+    const { getAssetData } = require('metro/private/Assets');
+    const localPath = 'assets/images/icon.png';
+    getAssetData(require('node:path').resolve(localPath), localPath, [], 'android', '/assets')
+      .then(({ width, height }) => require('node:assert/strict').deepEqual([width, height], [1024, 1024]));
+  `;
+  execFileSync(process.execPath, ['-e', checkAsset], { cwd: join(__dirname, '..'), stdio: 'pipe' });
+}, 30000);
+
 test('Android backup is disabled and only necessary workout and app permissions are retained', () => {
   expect(expo.android.allowBackup).toBe(false);
   expect(expo.android.permissions).toEqual(['android.permission.CAMERA']);
