@@ -5,6 +5,7 @@ import { useTheme } from '@/shared/theme';
 
 export default function Navigation() {
   const t = useTheme();
+  const iconColor = (focused: boolean) => (focused ? t.accent : t.muted);
   return (
     <Tabs
       screenOptions={{
@@ -26,14 +27,14 @@ export default function Navigation() {
         name="index"
         options={{
           title: 'Home',
-          tabBarIcon: ({ color }) => <MaterialIcons name="home" size={25} color={color} />,
+          tabBarIcon: ({ focused }) => <MaterialIcons name="home" size={25} color={iconColor(focused)} />,
         }}
       />
       <Tabs.Screen
         name="workouts"
         options={{
           title: 'Workouts',
-          tabBarIcon: ({ color }) => <MaterialIcons name="fitness-center" size={24} color={color} />,
+          tabBarIcon: ({ focused }) => <MaterialIcons name="fitness-center" size={24} color={iconColor(focused)} />,
         }}
       />
       <Tabs.Screen
@@ -61,14 +62,14 @@ export default function Navigation() {
         name="progress"
         options={{
           title: 'Progress',
-          tabBarIcon: ({ color }) => <MaterialIcons name="bar-chart" size={26} color={color} />,
+          tabBarIcon: ({ focused }) => <MaterialIcons name="bar-chart" size={26} color={iconColor(focused)} />,
         }}
       />
       <Tabs.Screen
         name="ai-chatbot"
         options={{
           title: 'Coach',
-          tabBarIcon: ({ color }) => <MaterialIcons name="chat-bubble-outline" size={23} color={color} />,
+          tabBarIcon: ({ focused }) => <MaterialIcons name="chat-bubble-outline" size={23} color={iconColor(focused)} />,
         }}
       />
       <Tabs.Screen name="profile" options={{ href: null }} />
