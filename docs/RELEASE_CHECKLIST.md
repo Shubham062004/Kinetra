@@ -15,7 +15,7 @@
 - [x] Verify native template generation, Expo Doctor (20/20), and local Android Hermes export on Expo SDK 58.
 - [ ] Confirm a device upgrade from 3.0.1, launcher icon, splash, permission prompts and launch.
 
-Download `Kinetra-3.1.0.apk` from the Assets section of [GitHub Releases v3.1.0](https://github.com/Shubham062004/Kinetra/releases/tag/v3.1.0) (or [all releases](https://github.com/Shubham062004/Kinetra/releases)). Open the downloaded file on Android. If asked, allow installation from that browser, install the app, then follow [Phone QA](TESTING.md).
+Download `Kinetra-3.1.0.apk` from the Assets section of [GitHub Releases v3.1.0](https://github.com/Shubham062004/Kinetra/releases/tag/v3.1.0) (or [all releases](https://github.com/Shubham062004/Kinetra/releases)). The preview APK (`3.1.0`, `versionCode 5`, Expo SDK 58) was built on EAS at [build 01d43f63](https://expo.dev/accounts/shubhamkumar.py/projects/kinetra/builds/01d43f63-036c-4227-bd17-3294b654bf00) ([APK download](https://expo.dev/artifacts/eas/Hj4pFVke9HoKvKCOshEyFEBAjT-GyxokepC1K6iydDI.apk), expires 2027-01-04). Open the downloaded file on Android. If asked, allow installation from that browser, install the app, then follow [Phone QA](TESTING.md).
 
 ## Production gates
 
