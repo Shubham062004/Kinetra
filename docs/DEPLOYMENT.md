@@ -6,7 +6,7 @@ Use the full repo checkout so the compiled API can read the shared exercise cata
 
 In MongoDB Atlas, create a database user scoped to the application and allow the Render service's outgoing addresses according to your deployment. Set the Atlas connection string in `MONGODB_URI`. For legacy workouts, run `npm run migrate:workouts` in the backend to inspect the dry run. Back up before using `npm run migrate:workouts -- --apply`.
 
-Verify the Brevo sender and configure all three Brevo variables on Render. Trigger a reset for a test account and verify delivery. Configure Gemini separately. Use synthetic data on the free tier and review provider data terms before sending user information.
+Verify the sender domain in Resend and configure the email key, sender address and sender name on Render. Trigger a reset for a test account and verify delivery. Configure Gemini separately. Use synthetic data on the free tier and review provider data terms before sending user information.
 
 If using cron-job.org, schedule an HTTPS GET to `/health` at the interval permitted by your hosting plan. Confirm from the service logs that requests arrive. Provider policies and plan limits govern uptime and idle behavior. Turn the job off when testing a cold start.
 

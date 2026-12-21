@@ -38,15 +38,15 @@ const schema = z
             .regex(/^gemini-[a-z0-9.-]+$/)
             .refine((id) => !id.endsWith('-latest'))
             .default('gemini-3.6-flash'),
-        BREVO_API_KEY: z.string().trim().optional(),
+        RESEND_API_KEY: z.string().trim().optional(),
         MAIL_FROM_EMAIL: z.union([z.email(), z.literal('')]).optional(),
         MAIL_FROM_NAME: z.string().trim().optional(),
     })
     .superRefine((config, context) => {
-        if (config.NODE_ENV === 'production' || config.BREVO_API_KEY) {
-            for (const key of ['BREVO_API_KEY', 'MAIL_FROM_EMAIL', 'MAIL_FROM_NAME'] as const) {
+        if (config.NODE_ENV === 'production' || config.RESEND_API_KEY) {
+            for (const key of ['RESEND_API_KEY', 'MAIL_FROM_EMAIL', 'MAIL_FROM_NAME'] as const) {
                 if (!config[key])
-                    context.addIssue({ code: 'custom', path: [key], message: 'Required for Brevo' });
+                    context.addIssue({ code: 'custom', path: [key], message: 'Required for Resend' });
             }
         }
     });

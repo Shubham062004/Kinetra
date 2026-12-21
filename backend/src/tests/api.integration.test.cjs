@@ -8,7 +8,7 @@ process.env.NODE_ENV = 'test';
 process.env.TRUST_PROXY_HOPS = '1';
 process.env.JWT_SECRET = randomUUID();
 process.env.MONGODB_URI = 'mongodb://127.0.0.1:27017/test';
-process.env.BREVO_API_KEY = 'mock';
+process.env.RESEND_API_KEY = 'mock';
 process.env.MAIL_FROM_EMAIL = 'no-reply@example.test';
 process.env.MAIL_FROM_NAME = 'Kinetra';
 process.env.GEMINI_API_KEY = 'mock';
@@ -26,7 +26,7 @@ let mealRequests;
 let clientNumber = 0;
 
 beforeAll(async () => {
-    database = await MongoMemoryServer.create();
+    database = await MongoMemoryServer.create({ instance: { launchTimeout: 60_000 } });
     await mongoose.connect(database.getUri(), { serverSelectionTimeoutMS: 5_000 });
     await Promise.all([User.init(), Session.init(), Stats.init(), Diet.init()]);
 });
@@ -48,9 +48,16 @@ beforeEach(async () => {
     mealRequests = 0;
     jest.spyOn(global, 'fetch').mockImplementation(async (url, options) => {
         const body = JSON.parse(options.body);
-        if (String(url) === 'https://api.brevo.com/v3/smtp/email') {
-            codes.set(body.to[0].email, body.htmlContent.match(/>(\d{6})<\/p>/)[1]);
-            return Response.json({}, { status: 201 });
+        if (String(url) === 'https://api.resend.com/emails') {
+            if (
+                options.method !== 'POST' ||
+                options.headers.Authorization !== 'Bearer mock' ||
+                body.from !== 'Kinetra <no-reply@example.test>'
+            ) {
+                throw Error('Incorrect Resend request configuration');
+            }
+            codes.set(body.to[0], body.html.match(/>(\d{6})<\/p>/)[1]);
+            return Response.json({ id: 'reset-email' });
         }
         if (String(url).endsWith('/interactions')) {
             const { targets } = JSON.parse(body.input);
