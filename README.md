@@ -10,7 +10,7 @@ Kinetra uses your phone camera to count workout reps and give form cues in real 
 
 ## Stack and architecture
 
-Expo SDK 54, React Native, TypeScript, NativeWind, TanStack Query and Zustand power the mobile app. Express, Zod and Mongoose power the API. MoveNet and TensorFlow.js run inside an on-device WebView. Gemini and Brevo are accessed from the API.
+Expo SDK 54, React Native, TypeScript, NativeWind, TanStack Query and Zustand power the mobile app. Express, Zod and Mongoose power the API. MoveNet and TensorFlow.js run inside an on-device WebView. Gemini and Resend are accessed from the API.
 
 ```mermaid
 flowchart LR
@@ -18,7 +18,7 @@ flowchart LR
   Device -->|HTTPS and JSON| API[Express API]
   API --> MongoDB[(MongoDB)]
   API --> Gemini[Gemini]
-  API --> Brevo[Brevo]
+  API --> Resend[Resend]
 ```
 
 ## Quick start
@@ -37,11 +37,11 @@ Use Node.js 22 and a running MongoDB instance. For local QA, use a disposable lo
 | `CORS_ORIGINS`, `TRUST_PROXY_HOPS` | Comma-separated browser origins and trusted proxy count |
 | `GOOGLE_CLIENT_IDS`, `GOOGLE_CLIENT_ID` | Accepted Google OAuth audiences, with a single-ID fallback |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Server-only AI key and model, default `gemini-3.6-flash` |
-| `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` | Email credentials and sender, required in production |
+| `RESEND_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` | Email credentials and sender, required in production |
 | `EXPO_PUBLIC_API_URL` | Public API base URL |
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | Optional public Google OAuth client IDs |
 
-Set public build values through EAS environments and backend secrets on the server. When running development without Brevo, read the reset code in the backend terminal. Gemini calls require a key. Google sign-in requires a compatible native build.
+Set public build values through EAS environments and backend secrets on the server. When running development without Resend, read the reset code in the backend terminal. Gemini calls require a key. Google sign-in requires a compatible native build.
 
 ## Scripts and source layout
 
