@@ -2,6 +2,25 @@
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [3.1.0] - 2026-12-22
+
+### Changed
+
+- Switched password-reset email delivery from Brevo to Resend.
+- Upgraded Expo from SDK 54 to SDK 58 (`react-native` 0.88.2, `react` 19.3.0, `expo-router` 58.1.1, TypeScript 6.0.3, Jest 30.5.2).
+- Switched navigation theme and focus hooks to `expo-router` exports and replaced imperative `NavigationBar` calls with the `<NavigationBar />` component.
+- Connected local and EAS preview builds to `https://kinetra-backend.onrender.com/api/`.
+
+### Security
+
+- Cleared all mobile production dependency advisories (0 vulnerabilities in both backend and mobile production audits).
+
+### Fixed
+
+- Removed obsolete `newArchEnabled` and `edgeToEdgeEnabled` Android fields from `mobile/app.json`.
+- Updated diet cooldown timer state handling to satisfy SDK 58 lint rules.
+- Resolved `@expo/cli` through `expo` in the Android prebuild regression test.
+
 ## [3.0.1] - 2026-12-20
 
 ### Security

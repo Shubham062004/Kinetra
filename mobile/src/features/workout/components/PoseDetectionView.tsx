@@ -67,7 +67,7 @@ const PoseDetectionView = forwardRef<PoseDetectionHandle, Props>(function PoseDe
   { onFrame, onReady, onError, onModelStage },
   ref,
 ) {
-  const view = useRef<WebView>(null);
+  const view = useRef<WebView<object>>(null);
   useImperativeHandle(
     ref,
     () => ({
@@ -80,7 +80,7 @@ const PoseDetectionView = forwardRef<PoseDetectionHandle, Props>(function PoseDe
 
   // The WebView hands unlisted origins to the OS. Intercept every navigation locally.
   return (
-    <WebView
+    <WebView<object>
       ref={view}
       source={source}
       originWhitelist={['*']}

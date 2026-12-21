@@ -72,7 +72,7 @@ export default function History() {
               onPress={() => void history.fetchNextPage()}
             />
           </View>
-        ) : null
+        ) : undefined
       }
     />
   );

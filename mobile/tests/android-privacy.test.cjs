@@ -9,7 +9,9 @@ test('Expo can unpack the SDK Android template used by EAS prebuild', () => {
   try {
     // Run the SDK's Node CLI in its normal environment, outside the React Native preset.
     execFileSync(process.execPath, ['-e', `
-      const { resolveLocalTemplateAsync } = require('@expo/cli/build/src/prebuild/resolveLocalTemplate');
+      const { createRequire } = require('node:module');
+      const expoRequire = createRequire(require.resolve('expo/package.json'));
+      const { resolveLocalTemplateAsync } = expoRequire('@expo/cli/build/src/prebuild/resolveLocalTemplate');
       resolveLocalTemplateAsync({
         templateDirectory: process.argv[1],
         projectRoot: process.cwd(),

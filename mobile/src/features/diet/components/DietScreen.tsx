@@ -65,11 +65,10 @@ function Cooldown({
   const left = until ? Math.max(0, Math.ceil((Date.parse(until) - now) / 1000)) : 0;
   const waiting = left > 0;
   useEffect(() => {
-    setNow(Date.now());
     if (!waiting) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [waiting, until]);
+  }, [waiting]);
   return (
     <>
       {waiting && (
@@ -196,6 +195,7 @@ function Plan({
         {changed && <Detail>Save your edits before generating a plan.</Detail>}
         <FormError error={generate.error} />
         <Cooldown
+          key={data.nextGenerationAt ?? 'ready'}
           until={data.nextGenerationAt}
           busy={changed || save.isPending}
           pending={generate.isPending}

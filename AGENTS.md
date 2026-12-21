@@ -1,7 +1,7 @@
 # Kinetra agent rules
 
 PRODUCT
-Kinetra is an AI fitness app: your camera counts reps and checks form. Mobile (Expo, in mobile/), backend (Express + MongoDB, in backend/). Version 3.0.1. Package com.shubh.kinetra.
+Kinetra is an AI fitness app: your camera counts reps and checks form. Mobile (Expo, in mobile/), backend (Express + MongoDB, in backend/). Version 3.1.0. Package com.shubh.kinetra.
 
 HOW TO WORK
 1. Work autonomously. Run installs, type checks, lint, tests and builds yourself. Ask the owner only when blocked by something only they can give (keys, logins, a test on their phone).
@@ -21,7 +21,7 @@ SECRETS
 Never commit .env files, keystores or API keys. Never print env values. If a secret is already committed, tell the owner which one so they can rotate it; ask before rewriting history.
 
 DEPENDENCIES
-Add only what is needed. Use npx expo install for Expo packages (SDK 54).
+Add only what is needed. Use npx expo install for Expo packages (SDK 58).
 
 QUALITY
 TypeScript, no new any. Every screen and request has loading, empty and error states. Text is short, plain, sentence case.

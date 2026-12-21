@@ -1,6 +1,6 @@
 # Security verification
 
-Application tests ran against local Express and isolated MongoDB fixtures. Brevo and Gemini were mocked. The audit uses defensive assertions and configuration inspection. It does not attempt cryptanalysis, build exploits, or probe the hosted API.
+Application tests ran against local Express and isolated MongoDB fixtures. Email (Resend in 3.1.0; previously Brevo in 3.0.1) and Gemini were mocked. The audit uses defensive assertions and configuration inspection. It does not attempt cryptanalysis, build exploits, or probe the hosted API.
 
 | Check | Method and result | Finding |
 |---|---|---|
@@ -15,10 +15,10 @@ Application tests ran against local Express and isolated MongoDB fixtures. Brevo
 | Account deletion on device | Cleans indexed chat chunks and pending-workout keys belonging to the deleted account. Ordinary sign-out preserves unsynced workouts for that account | SEC-04, Medium, fixed in `0394ce5` |
 | Camera traffic | Source review found camera stills processed in the local WebView. The mobile API receives workout summaries. Expo writes a small JPEG to cache and deletes it after encoding. Native network observation remains outstanding | Partial |
 | Git history and APK patterns | Gitleaks redacted history scan and static patterns for known key types in the Android bundle. See quality report for scope and counts | Pass within scanner scope |
-| Dependency advisories | Backend production has zero findings. Mobile production has five high and 21 moderate findings, with zero critical. Three high findings share the Expo Router query-string decoder chain. The remaining two concern Expo CLI archive extraction and Metro image inspection | SEC-05, open |
+| Dependency advisories | Backend and mobile production audits both report zero vulnerabilities after the Expo SDK 58 upgrade in 3.1.0 | SEC-05, resolved for production dependencies in 3.1.0 |
 | Persistence and logs | Native token uses SecureStore. Web uses browser storage. Production Babel removes mobile console logging. Provider and backup retention remain deployment-specific | Partial |
 
-Three high dependency reports name Expo Router, query-string and decode-uri-component. npm recommends an Expo Router major upgrade. The 3.0.1 patch keeps Expo SDK 54. Details are in [GHSA-vcc3-ghjq-m6fr](https://github.com/advisories/GHSA-vcc3-ghjq-m6fr) and [GHSA-qr28-fpjm-wq7f](https://github.com/advisories/GHSA-qr28-fpjm-wq7f).
+The earlier 3.0.1 audit kept Expo SDK 54 and documented three high findings in the Expo Router query-string decoder chain ([GHSA-vcc3-ghjq-m6fr](https://github.com/advisories/GHSA-vcc3-ghjq-m6fr) and [GHSA-qr28-fpjm-wq7f](https://github.com/advisories/GHSA-qr28-fpjm-wq7f)). Upgrading to Expo SDK 58 in 3.1.0 cleared those findings as well as the remaining mobile production advisories.
 
 A build-time high finding concerns the build tool `tar` 7.5.24. Expo SDK 54 uses its streaming extraction interface. Forcing 8.1.10 caused the EAS Android prebuild to fail during template extraction. Regression coverage in `mobile/tests/android-privacy.test.cjs` now exercises the bundled SDK template. Commit `75169b8` restores the compatible extractor. Metro also depends on the file-path API of `image-size` 1.2.1. Overriding it with 2.4.0 failed on Expo Router PNG files. A regression now reads the Kinetra icon through Metro. Review both build-time advisories at the next SDK update.
 

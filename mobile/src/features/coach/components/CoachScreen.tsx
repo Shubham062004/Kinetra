@@ -168,7 +168,7 @@ function AccountChat({ userId }: { userId: string }) {
               </Text>
               <Button title="Retry" onPress={() => void send(last.content, true)} />
             </View>
-          ) : null
+          ) : undefined
         }
       />
       <View style={{ paddingBottom: Math.max(10, bottom) }} className="gap-2 px-3 pt-2">

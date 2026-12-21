@@ -1,10 +1,10 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { View, useColorScheme, Platform } from 'react-native';
+import { View, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { vars } from 'nativewind';
-import { DarkTheme, DefaultTheme, ThemeProvider as NavigationTheme } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, ThemeProvider as NavigationTheme } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import * as NavigationBar from 'expo-navigation-bar';
+import { NavigationBar } from 'expo-navigation-bar';
 import { storage } from '@/shared/utils/storage';
 import { tokens } from '@/shared/theme/tokens';
 
@@ -27,10 +27,6 @@ function usePreferences() {
       .catch(setError)
       .finally(() => setHydrated(true));
   }, []);
-  useEffect(() => {
-    if (Platform.OS === 'android')
-      void NavigationBar.setButtonStyleAsync(dark ? 'light' : 'dark').catch(() => {});
-  }, [dark]);
   function choose(next: Mode) {
     setMode(next);
     setError(undefined);
@@ -66,6 +62,7 @@ export function ThemeProvider({ children }: React.PropsWithChildren) {
       >
         <View style={[variables, { flex: 1, backgroundColor: t.background }]}>
           <StatusBar style={t.dark ? 'light' : 'dark'} />
+          <NavigationBar style={t.dark ? 'dark' : 'light'} />
           {children}
         </View>
       </NavigationTheme>
