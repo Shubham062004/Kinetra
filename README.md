@@ -10,7 +10,7 @@ Kinetra uses your phone camera to count workout reps and give form cues in real 
 
 ## Stack and architecture
 
-Expo SDK 54, React Native, TypeScript, NativeWind, TanStack Query and Zustand power the mobile app. Express, Zod and Mongoose power the API. MoveNet and TensorFlow.js run inside an on-device WebView. Gemini and Resend are accessed from the API.
+Expo SDK 58, React Native, TypeScript, NativeWind, TanStack Query and Zustand power the mobile app. Express, Zod and Mongoose power the API. MoveNet and TensorFlow.js run inside an on-device WebView. Gemini and Resend are accessed from the API.
 
 ```mermaid
 flowchart LR
@@ -54,7 +54,7 @@ Both packages support `npm run lint`, `npm run typecheck`, `npm test` and `npm r
 
 ## Android preview
 
-Get the signed APK from the Assets section of the [Kinetra releases](https://github.com/Shubham062004/Kinetra/releases) page. See the [release checklist](docs/RELEASE_CHECKLIST.md) for device checks and the production verdict.
+Get the signed APK (`3.1.0`) from the Assets section of the [Kinetra v3.1.0 release](https://github.com/Shubham062004/Kinetra/releases/tag/v3.1.0) (or [all releases](https://github.com/Shubham062004/Kinetra/releases)). Preview builds connect to the hosted backend at https://kinetra-backend.onrender.com. See the [release checklist](docs/RELEASE_CHECKLIST.md) for device checks and the production verdict.
 
 ## Screenshots
 
