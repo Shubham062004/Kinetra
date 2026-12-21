@@ -1,7 +1,7 @@
 {
   "name": "kinetra-mobile",
   "main": "expo-router/entry",
-  "version": "3.0.1",
+  "version": "3.1.0",
   "scripts": {
     "start": "expo start -c",
     "android": "expo run:android",
