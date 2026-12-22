@@ -20,6 +20,7 @@ import { historyStore } from '@/features/coach/services/historyStore';
 import { useAuthStore } from '@/features/auth/services/authStore';
 import { storage } from '@/shared/utils/storage';
 import { Button, Detail, Loading } from '@/shared/ui/DataScreen';
+import { useKeyboardOverlap, type MeasuredView } from '@/shared/ui/keyboard';
 import { CoachAnswer } from '@/features/coach/components/CoachCards';
 
 const chips = ['Make me a push workout', 'Plan my meals', 'Fix my squat'];
@@ -63,6 +64,8 @@ function AccountChat({ userId }: { userId: string }) {
   const [error, setError] = useState('');
   const lock = useRef(false);
   const list = useRef<FlatList<Message>>(null);
+  const containerRef = useRef<MeasuredView>(null);
+  const keyboardOverlap = useKeyboardOverlap(containerRef);
 
   useEffect(() => {
     let active = true;
@@ -115,11 +118,20 @@ function AccountChat({ userId }: { userId: string }) {
   const last = messages.at(-1);
   const scroll = () => list.current?.scrollToEnd({ animated: false });
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-background"
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={Math.max(top, 40)}
+    <View
+      ref={containerRef}
+      collapsable={false}
+      style={{
+        flex: 1,
+        backgroundColor: t.background,
+        paddingBottom: Platform.OS === 'android' ? keyboardOverlap : 0,
+      }}
     >
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Math.max(top, 40)}
+      >
       <View className="px-5 py-3 gap-1">
         <Text className="text-2xl font-bold text-text">Kinetra Coach</Text>
         <Detail>Fitness, nutrition and recovery</Detail>
@@ -236,6 +248,7 @@ function AccountChat({ userId }: { userId: string }) {
           </Pressable>
         </View>
       </View>
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }

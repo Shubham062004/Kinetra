@@ -1,4 +1,4 @@
-import React, { useState, type ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -15,30 +15,111 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useRouter, useSegments } from 'expo-router';
 import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '@/shared/theme';
+import { useKeyboardOverlap, type MeasuredView } from '@/shared/ui/keyboard';
+
+type MeasuredScrollView = ComponentRef<typeof ScrollView>;
+type FormScrollApi = {
+  registerField: (ref: RefObject<MeasuredView | null> | null, current?: RefObject<MeasuredView | null>) => void;
+  ensureVisible: (ref: RefObject<MeasuredView | null>) => void;
+};
+const FormScrollContext = createContext<FormScrollApi | null>(null);
+export function useFormScroll() {
+  return useContext(FormScrollContext);
+}
 
 type Content = { children: ReactNode };
 export function DataScreen({ title, children, action }: { title: string; action?: ReactNode } & Content) {
   const t = useTheme();
+  const containerRef = useRef<MeasuredView>(null);
+  const scrollRef = useRef<MeasuredScrollView>(null);
+  const scrollY = useRef(0);
+  const activeFieldRef = useRef<RefObject<MeasuredView | null> | null>(null);
+  const keyboardOverlap = useKeyboardOverlap(containerRef);
+
+  const ensureVisible = useCallback((fieldRef: RefObject<MeasuredView | null>) => {
+    const field = fieldRef.current;
+    const scroller = scrollRef.current;
+    if (!field || !scroller) return;
+    if (typeof field.measureInWindow !== 'function' || typeof scroller.measureInWindow !== 'function') {
+      return;
+    }
+    requestAnimationFrame(() => {
+      const currentField = fieldRef.current;
+      const currentScroller = scrollRef.current;
+      if (!currentField || !currentScroller) return;
+      currentScroller.measureInWindow((_sx: number, scrollTop: number, _sw: number, scrollHeight: number) => {
+        if (scrollHeight <= 0) return;
+        currentField.measureInWindow((_fx: number, fieldTop: number, _fw: number, fieldHeight: number) => {
+          const safeTop = scrollTop + 16;
+          const safeBottom = scrollTop + scrollHeight - 28;
+          let delta = 0;
+          if (fieldTop < safeTop || fieldHeight >= safeBottom - safeTop) {
+            delta = fieldTop - safeTop;
+          } else if (fieldTop + fieldHeight > safeBottom) {
+            delta = fieldTop + fieldHeight - safeBottom;
+          }
+          if (Math.abs(delta) > 4) {
+            currentScroller.scrollTo({ y: Math.max(0, scrollY.current + delta), animated: true });
+          }
+        });
+      });
+    });
+  }, []);
+
+  const registerField = useCallback(
+    (ref: RefObject<MeasuredView | null> | null, current?: RefObject<MeasuredView | null>) => {
+      if (ref === null && current && activeFieldRef.current !== current) return;
+      activeFieldRef.current = ref;
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (keyboardOverlap > 0 && activeFieldRef.current) {
+      ensureVisible(activeFieldRef.current);
+    }
+  }, [keyboardOverlap, ensureVisible]);
+
+  const scrollApi = useMemo(() => ({ registerField, ensureVisible }), [registerField, ensureVisible]);
+
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: t.background }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <View
+      ref={containerRef}
+      collapsable={false}
+      style={{
+        flex: 1,
+        backgroundColor: t.background,
+        paddingBottom: Platform.OS === 'android' ? keyboardOverlap : 0,
+      }}
     >
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          padding: 16,
-          paddingBottom: 32,
-          gap: 16,
-          width: '100%',
-          maxWidth: 640,
-          alignSelf: 'center',
-        }}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScreenTitle title={title} action={action} />
-        {children}
-      </ScrollView>
-    </KeyboardAvoidingView>
+        <FormScrollContext.Provider value={scrollApi}>
+          <ScrollView
+            ref={scrollRef}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            scrollEventThrottle={16}
+            onScroll={(event) => {
+              scrollY.current = event.nativeEvent.contentOffset.y;
+            }}
+            contentContainerStyle={{
+              padding: 16,
+              paddingBottom: 40,
+              gap: 16,
+              width: '100%',
+              maxWidth: 640,
+              alignSelf: 'center',
+            }}
+          >
+            <ScreenTitle title={title} action={action} />
+            {children}
+          </ScrollView>
+        </FormScrollContext.Provider>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 export function Card({ children }: Content) {
@@ -138,13 +219,18 @@ export function Input({
   label,
   error,
   secureTextEntry,
+  onFocus,
+  onBlur,
+  onChangeText,
   ...props
 }: { label: string; error?: string } & TextInputProps) {
   const t = useTheme();
+  const formScroll = useFormScroll();
+  const fieldRef = useRef<MeasuredView>(null);
   const [show, toggle] = useState(false);
   const [focused, focus] = useState(false);
   return (
-    <View style={{ gap: 8 }}>
+    <View ref={fieldRef} collapsable={false} style={{ gap: 8 }}>
       <Label>{label}</Label>
       <View
         style={{
@@ -158,8 +244,22 @@ export function Input({
       >
         <TextInput
           accessibilityLabel={label}
-          onFocus={() => focus(true)}
-          onBlur={() => focus(false)}
+          onFocus={(event) => {
+            focus(true);
+            formScroll?.registerField(fieldRef);
+            formScroll?.ensureVisible(fieldRef);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            focus(false);
+            formScroll?.registerField(null, fieldRef);
+            onBlur?.(event);
+          }}
+          onChangeText={(text) => {
+            formScroll?.registerField(fieldRef);
+            formScroll?.ensureVisible(fieldRef);
+            onChangeText?.(text);
+          }}
           placeholderTextColor={t.muted}
           selectionColor={t.accent}
           style={{

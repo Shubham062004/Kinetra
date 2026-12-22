@@ -1,4 +1,6 @@
 import { useTheme } from '@/shared/theme';
+import { useFormScroll } from '@/shared/ui/DataScreen';
+import type { MeasuredView } from '@/shared/ui/keyboard';
 import React from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { create } from 'zustand';
@@ -8,9 +10,11 @@ export const useResetCode = create(() => ({ email: '', code: '' }));
 
 export function OtpInput({ value, onChange }: { value: string; onChange: (code: string) => void }) {
   const t = useTheme();
+  const formScroll = useFormScroll();
+  const rowRef = React.useRef<MeasuredView>(null);
   const [focused, setFocused] = React.useState(false);
   return (
-    <View style={styles.row}>
+    <View ref={rowRef} collapsable={false} style={styles.row}>
       {Array.from({ length: 6 }, (_, index) => (
         <View
           key={index}
@@ -31,9 +35,20 @@ export function OtpInput({ value, onChange }: { value: string; onChange: (code: 
         autoComplete="one-time-code"
         keyboardType="number-pad"
         caretHidden
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onChangeText={(text) => onChange(text.replace(/\D/g, '').slice(0, 6))}
+        onFocus={() => {
+          setFocused(true);
+          formScroll?.registerField(rowRef);
+          formScroll?.ensureVisible(rowRef);
+        }}
+        onBlur={() => {
+          setFocused(false);
+          formScroll?.registerField(null, rowRef);
+        }}
+        onChangeText={(text) => {
+          formScroll?.registerField(rowRef);
+          formScroll?.ensureVisible(rowRef);
+          onChange(text.replace(/\D/g, '').slice(0, 6));
+        }}
       />
     </View>
   );
