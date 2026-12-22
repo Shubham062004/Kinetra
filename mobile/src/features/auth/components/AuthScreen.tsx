@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { z } from 'zod';
 import { Toggle, Button, DataScreen, Input, Detail, FormError, Label, Toast } from '@/shared/ui/DataScreen';
@@ -7,8 +7,14 @@ import { OtpInput, useResetCode } from '@/features/auth/components/OtpInput';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useGoogleSignIn } from '@/features/auth/hooks/useGoogleSignIn';
 import { authService } from '@/features/auth/services/authService';
+import {
+  validateLogin,
+  validateSignup,
+  type AuthField,
+  type FieldErrors,
+} from '@/features/auth/utils/validation';
 import { isStrongPassword, passwordHint } from '../../../../../backend/src/shared/password';
-import { KinetraLogo, WakeScreen } from '@/shared/ui/WakeScreen';
+import { KinetraLogo } from '@/shared/ui/WakeScreen';
 
 export function AuthScreen({ mode }: { mode: 'login' | 'signup' | 'forgot' | 'verify' | 'reset' }) {
   const router = useRouter();
@@ -28,6 +34,7 @@ export function AuthScreen({ mode }: { mode: 'login' | 'signup' | 'forgot' | 've
   const [seconds, setSeconds] = useState(60);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [notice, setNotice] = useState('');
   const signup = mode === 'signup',
     signIn = mode === 'login',
@@ -47,21 +54,44 @@ export function AuthScreen({ mode }: { mode: 'login' | 'signup' | 'forgot' | 've
     verify: 'Verify code',
     reset: 'Save password',
   };
+  const busyLabels = {
+    login: 'Logging in...',
+    signup: 'Creating account...',
+    forgot: 'Sending code...',
+    verify: 'Verifying...',
+    reset: 'Saving password...',
+  };
   useEffect(() => {
     if (reset) useResetCode.setState({ email: '', code: '' });
     if (!verify) return;
     const timer = setInterval(() => setSeconds((n) => Math.max(0, n - 1)), 1000);
     return () => clearInterval(timer);
   }, [reset, verify]);
+
+  function clearFieldError(field: AuthField) {
+    setError(undefined);
+    setFieldErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }
+
   async function submit(action: 'submit' | 'google' | 'resend' = 'submit') {
     if (busy) return;
     setError(undefined);
+    setFieldErrors({});
+    setNotice('');
     setBusy(true);
     const address = email.trim();
     try {
       if (action === 'google') return await google.signIn();
-      if (!z.email().safeParse(address).success) throw Error('Enter a valid email.');
       if (action === 'resend' || mode === 'forgot') {
+        if (!z.email().safeParse(address).success) {
+          setFieldErrors({ email: 'Enter a valid email address.' });
+          throw Error('Enter a valid email address.');
+        }
         await authService.forgot(address);
         if (action === 'resend') {
           setSeconds(60);
@@ -71,7 +101,14 @@ export function AuthScreen({ mode }: { mode: 'login' | 'signup' | 'forgot' | 've
         return router.push({ pathname: '/verify-otp', params: { email: address } });
       }
       if (verify || reset) {
-        if (otp.length !== 6) throw Error('Enter all six digits.');
+        if (!z.email().safeParse(address).success) {
+          setFieldErrors({ email: 'Enter a valid email address.' });
+          throw Error('Enter a valid email address.');
+        }
+        if (otp.length !== 6) {
+          setFieldErrors({ otp: 'Enter all six digits.' });
+          throw Error('Enter all six digits.');
+        }
         if (verify) {
           await authService.verify(address, otp);
           useResetCode.setState({ email: address, code: otp });
@@ -79,41 +116,63 @@ export function AuthScreen({ mode }: { mode: 'login' | 'signup' | 'forgot' | 've
         }
       }
       if (signIn) {
-        if (!password) throw Error('Enter your password.');
-        return await login({ email: address, password });
+        const result = validateLogin({ email: address, password });
+        if (result.firstError) {
+          setFieldErrors(result.errors);
+          throw Error(result.firstError);
+        }
+        return await login({ email: result.email, password });
       }
-      if (!isStrongPassword(password)) throw Error(passwordHint);
-      if (password !== confirm) throw Error('Passwords do not match.');
       if (reset) {
+        if (!isStrongPassword(password)) {
+          setFieldErrors({ password: passwordHint });
+          throw Error(passwordHint);
+        }
+        if (password !== confirm) {
+          setFieldErrors({ confirm: 'Passwords do not match.' });
+          throw Error('Passwords do not match.');
+        }
         await authService.reset(address, otp, password);
         return router.replace('/login');
       }
-      if (name.trim().length < 2) throw Error('Enter your name.');
-      if (!accepted) throw Error('Accept the terms to continue.');
-      await register({
-        email: address,
-        name: name.trim(),
-        password,
-        age: info.age ? Number(info.age) : undefined,
-        height: info.height ? Number(info.height) : undefined,
-        weight: info.weight ? Number(info.weight) : undefined,
-        goal: info.goal.trim() || undefined,
-      });
+      const result = validateSignup({ name, email: address, password, confirm, accepted, info });
+      if (!result.payload) {
+        setFieldErrors(result.errors);
+        throw Error(result.firstError ?? 'Check the highlighted fields.');
+      }
+      await register(result.payload);
     } catch (e) {
       setError(e);
     } finally {
       setBusy(false);
     }
   }
-  if (signIn && busy) return <WakeScreen retry={() => setBusy(false)} />;
   return (
     <DataScreen title={titles[mode]}>
       <KinetraLogo size={44} full />
-      {signup && <Input label="Name" value={name} onChangeText={setName} />}
+      {signup && (
+        <Input
+          label="Name"
+          autoComplete="name"
+          value={name}
+          error={fieldErrors.name}
+          onChangeText={(value) => {
+            clearFieldError('name');
+            setName(value);
+          }}
+        />
+      )}
       {verify || reset ? (
         <>
           <Detail>Enter the six-digit code sent to {email}.</Detail>
-          <OtpInput value={otp} onChange={setOtp} />
+          <OtpInput
+            value={otp}
+            onChange={(value) => {
+              clearFieldError('otp');
+              setOtp(value);
+            }}
+          />
+          {!!fieldErrors.otp && <FormError error={new Error(fieldErrors.otp)} />}
         </>
       ) : (
         <Input
@@ -122,7 +181,11 @@ export function AuthScreen({ mode }: { mode: 'login' | 'signup' | 'forgot' | 've
           keyboardType="email-address"
           autoComplete="email"
           value={email}
-          onChangeText={setEmail}
+          error={fieldErrors.email}
+          onChangeText={(value) => {
+            clearFieldError('email');
+            setEmail(value);
+          }}
         />
       )}
       {signup &&
@@ -135,7 +198,11 @@ export function AuthScreen({ mode }: { mode: 'login' | 'signup' | 'forgot' | 've
             }
             keyboardType={key === 'goal' ? 'default' : 'decimal-pad'}
             value={info[key]}
-            onChangeText={(v) => setInfo({ ...info, [key]: v })}
+            error={fieldErrors[key]}
+            onChangeText={(v) => {
+              clearFieldError(key);
+              setInfo({ ...info, [key]: v });
+            }}
           />
         ))}
       {(signIn || signup || reset) && (
@@ -143,25 +210,62 @@ export function AuthScreen({ mode }: { mode: 'login' | 'signup' | 'forgot' | 've
           label={reset ? 'New password' : 'Password'}
           secureTextEntry
           value={password}
-          onChangeText={setPassword}
+          error={fieldErrors.password}
+          onChangeText={(value) => {
+            clearFieldError('password');
+            setPassword(value);
+          }}
           autoComplete={signIn ? 'current-password' : 'new-password'}
         />
       )}
       {(signup || reset) && (
         <>
           <Detail>{passwordHint}</Detail>
-          <Input label="Confirm password" secureTextEntry value={confirm} onChangeText={setConfirm} />
+          <Input
+            label="Confirm password"
+            secureTextEntry
+            value={confirm}
+            error={fieldErrors.confirm}
+            onChangeText={(value) => {
+              clearFieldError('confirm');
+              setConfirm(value);
+            }}
+          />
         </>
       )}
       {signup && (
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', minHeight: 48 }}>
-          <Toggle accessibilityLabel="Accept terms" value={accepted} onValueChange={accept} />
-          <Label>I accept the terms of service</Label>
+        <View style={{ gap: 6 }}>
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityState={{ checked: accepted }}
+            onPress={() => {
+              clearFieldError('terms');
+              accept((current) => !current);
+            }}
+            style={{ flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 48 }}
+          >
+            <Toggle
+              accessibilityLabel="Accept terms"
+              value={accepted}
+              onValueChange={(value) => {
+                clearFieldError('terms');
+                accept(value);
+              }}
+            />
+            <View style={{ flex: 1 }}>
+              <Label>I accept the terms of service</Label>
+            </View>
+          </Pressable>
+          {!!fieldErrors.terms && <FormError error={new Error(fieldErrors.terms)} />}
         </View>
       )}
       {!!notice && <Toast>{notice}</Toast>}
       <FormError error={error} />
-      <Button title={busy ? 'Please wait...' : actions[mode]} disabled={busy} onPress={() => void submit()} />
+      <Button
+        title={busy ? busyLabels[mode] : actions[mode]}
+        disabled={busy}
+        onPress={() => void submit()}
+      />
       {verify && (
         <Button
           variant="secondary"
@@ -182,12 +286,14 @@ export function AuthScreen({ mode }: { mode: 'login' | 'signup' | 'forgot' | 've
         <Button
           variant="secondary"
           title="Forgot password?"
+          disabled={busy}
           onPress={() => router.push('/forgot-password')}
         />
       )}
       <Button
         variant="secondary"
         title={signIn ? 'Create account' : 'Back to login'}
+        disabled={busy}
         onPress={() => router.replace(signIn ? '/signup' : '/login')}
       />
     </DataScreen>

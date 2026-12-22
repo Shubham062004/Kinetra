@@ -14,7 +14,7 @@ export const authService = {
   login: (data: Credentials) =>
     request(auth, { url: 'auth/login', timeout: 90_000, method: 'POST', public: true, data }),
   register: (data: Registration) =>
-    request(auth, { url: 'auth/register', method: 'POST', public: true, data }),
+    request(auth, { url: 'auth/register', timeout: 90_000, method: 'POST', public: true, data }),
   googleAuth: (idToken: string) =>
     request(auth, { url: 'auth/google', timeout: 90_000, method: 'POST', public: true, data: { idToken } }),
   me: () => request(profile, { url: 'auth/me' }),
