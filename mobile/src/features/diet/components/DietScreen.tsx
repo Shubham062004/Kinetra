@@ -14,6 +14,7 @@ import {
 } from '@/shared/ui/DataScreen';
 import { Guidance, Targets } from '@/features/coach/components/CoachCards';
 import { useDiet } from '@/features/diet/hooks/useDiet';
+import { useTheme } from '@/shared/theme';
 import type { DietPreferences } from '@/shared/api/apiTypes';
 
 function Choice<T extends string>({
@@ -25,25 +26,34 @@ function Choice<T extends string>({
   value: T | undefined;
   change: (next: T) => void;
 }) {
+  const t = useTheme();
   return (
-    <View className="flex-row flex-wrap gap-2">
-      {choices.map((option) => (
-        <Pressable
-          key={option}
-          accessibilityRole="radio"
-          accessibilityState={{ checked: value === option }}
-          onPress={() => change(option)}
-          className={
-            value === option
-              ? 'min-h-[48px] justify-center rounded-full px-4 py-2 bg-volt'
-              : 'min-h-[48px] justify-center rounded-full px-4 py-2 bg-raised'
-          }
-        >
-          <Text className={value === option ? 'font-bold text-ink' : 'text-text'}>
-            {option.charAt(0).toUpperCase() + option.slice(1)}
-          </Text>
-        </Pressable>
-      ))}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {choices.map((option) => {
+        const selected = value === option;
+        return (
+          <Pressable
+            key={option}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: selected }}
+            onPress={() => change(option)}
+            style={{
+              minHeight: 48,
+              justifyContent: 'center',
+              borderRadius: 24,
+              borderWidth: 1,
+              borderColor: selected ? t.volt : t.border,
+              paddingHorizontal: 16,
+              paddingVertical: 8,
+              backgroundColor: selected ? t.volt : t.raised,
+            }}
+          >
+            <Text style={{ fontFamily: t.font.bold, color: selected ? t.ink : t.text }}>
+              {option.charAt(0).toUpperCase() + option.slice(1)}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

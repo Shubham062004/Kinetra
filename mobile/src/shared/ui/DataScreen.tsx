@@ -76,22 +76,28 @@ export function Button({
   variant = 'primary',
 }: Action & { variant?: 'primary' | 'secondary' | 'destructive' }) {
   const t = useTheme();
+  const [pressed, setPressed] = useState(false);
   const primary = variant === 'primary' && !disabled;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => ({
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      style={{
         minHeight: 52,
         borderRadius: t.radius.small,
+        borderWidth: 1,
+        borderColor: primary ? t.volt : t.border,
         paddingHorizontal: 16,
         paddingVertical: 12,
         alignItems: 'center',
         justifyContent: 'center',
-        opacity: pressed ? 0.85 : 1,
+        opacity: disabled ? 0.65 : pressed ? 0.85 : 1,
         backgroundColor: primary ? t.volt : t.raised,
-      })}
+      }}
     >
       <Text
         style={{
@@ -110,7 +116,7 @@ export function Chip({ title, onPress, selected, disabled }: Action & { selected
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected: !!selected, disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
       style={{
@@ -118,6 +124,9 @@ export function Chip({ title, onPress, selected, disabled }: Action & { selected
         minHeight: 48,
         justifyContent: 'center',
         borderRadius: 24,
+        borderWidth: 1,
+        borderColor: selected ? t.volt : t.border,
+        opacity: disabled ? 0.6 : 1,
         backgroundColor: selected ? t.volt : t.raised,
       }}
     >

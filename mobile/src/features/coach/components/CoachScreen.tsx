@@ -180,17 +180,30 @@ function AccountChat({ userId }: { userId: string }) {
           contentContainerStyle={{ gap: 8 }}
           style={{ flexGrow: 0 }}
         >
-          {chips.map((chip) => (
-            <Pressable
-              key={chip}
-              accessibilityRole="button"
-              disabled={!loaded || typing}
-              onPress={() => void send(chip)}
-              className="min-h-[48px] justify-center rounded-full px-3 py-2 bg-raised"
-            >
-              <Text className="font-medium text-text">{chip}</Text>
-            </Pressable>
-          ))}
+          {chips.map((chip) => {
+            const chipDisabled = !loaded || typing;
+            return (
+              <Pressable
+                key={chip}
+                accessibilityRole="button"
+                disabled={chipDisabled}
+                onPress={() => void send(chip)}
+                style={{
+                  minHeight: 48,
+                  justifyContent: 'center',
+                  borderRadius: 24,
+                  borderWidth: 1,
+                  borderColor: t.border,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  backgroundColor: t.raised,
+                  opacity: chipDisabled ? 0.55 : 1,
+                }}
+              >
+                <Text style={{ fontFamily: t.font.medium, color: t.text }}>{chip}</Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
         <View className="flex-row items-end gap-2">
           <TextInput
@@ -208,7 +221,16 @@ function AccountChat({ userId }: { userId: string }) {
             accessibilityRole="button"
             onPress={() => void send(draft)}
             disabled={!loaded || typing || !draft.trim()}
-            className="p-3 bg-volt rounded-card disabled:opacity-40"
+            style={{
+              padding: 12,
+              backgroundColor: t.volt,
+              borderRadius: t.radius.card,
+              opacity: !loaded || typing || !draft.trim() ? 0.45 : 1,
+              minWidth: 48,
+              minHeight: 48,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
           >
             <MaterialIcons name="arrow-upward" size={24} color={t.ink} />
           </Pressable>
