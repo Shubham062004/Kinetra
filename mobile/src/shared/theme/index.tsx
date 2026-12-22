@@ -62,7 +62,7 @@ export function ThemeProvider({ children }: React.PropsWithChildren) {
       >
         <View style={[variables, { flex: 1, backgroundColor: t.background }]}>
           <StatusBar style={t.dark ? 'light' : 'dark'} />
-          <NavigationBar style={t.dark ? 'dark' : 'light'} />
+          <NavigationBar style={t.dark ? 'light' : 'dark'} />
           {children}
         </View>
       </NavigationTheme>

@@ -20,6 +20,7 @@ import { historyStore } from '@/features/coach/services/historyStore';
 import { useAuthStore } from '@/features/auth/services/authStore';
 import { storage } from '@/shared/utils/storage';
 import { Button, Detail, Loading } from '@/shared/ui/DataScreen';
+import { useKeyboardOverlap, type MeasuredView } from '@/shared/ui/keyboard';
 import { CoachAnswer } from '@/features/coach/components/CoachCards';
 
 const chips = ['Make me a push workout', 'Plan my meals', 'Fix my squat'];
@@ -63,6 +64,8 @@ function AccountChat({ userId }: { userId: string }) {
   const [error, setError] = useState('');
   const lock = useRef(false);
   const list = useRef<FlatList<Message>>(null);
+  const containerRef = useRef<MeasuredView>(null);
+  const keyboardOverlap = useKeyboardOverlap(containerRef);
 
   useEffect(() => {
     let active = true;
@@ -115,11 +118,20 @@ function AccountChat({ userId }: { userId: string }) {
   const last = messages.at(-1);
   const scroll = () => list.current?.scrollToEnd({ animated: false });
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-background"
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={Math.max(top, 40)}
+    <View
+      ref={containerRef}
+      collapsable={false}
+      style={{
+        flex: 1,
+        backgroundColor: t.background,
+        paddingBottom: Platform.OS === 'android' ? keyboardOverlap : 0,
+      }}
     >
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Math.max(top, 40)}
+      >
       <View className="px-5 py-3 gap-1">
         <Text className="text-2xl font-bold text-text">Kinetra Coach</Text>
         <Detail>Fitness, nutrition and recovery</Detail>
@@ -180,17 +192,30 @@ function AccountChat({ userId }: { userId: string }) {
           contentContainerStyle={{ gap: 8 }}
           style={{ flexGrow: 0 }}
         >
-          {chips.map((chip) => (
-            <Pressable
-              key={chip}
-              accessibilityRole="button"
-              disabled={!loaded || typing}
-              onPress={() => void send(chip)}
-              className="min-h-[48px] justify-center rounded-full px-3 py-2 bg-raised"
-            >
-              <Text className="font-medium text-text">{chip}</Text>
-            </Pressable>
-          ))}
+          {chips.map((chip) => {
+            const chipDisabled = !loaded || typing;
+            return (
+              <Pressable
+                key={chip}
+                accessibilityRole="button"
+                disabled={chipDisabled}
+                onPress={() => void send(chip)}
+                style={{
+                  minHeight: 48,
+                  justifyContent: 'center',
+                  borderRadius: 24,
+                  borderWidth: 1,
+                  borderColor: t.border,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  backgroundColor: t.raised,
+                  opacity: chipDisabled ? 0.55 : 1,
+                }}
+              >
+                <Text style={{ fontFamily: t.font.medium, color: t.text }}>{chip}</Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
         <View className="flex-row items-end gap-2">
           <TextInput
@@ -208,12 +233,22 @@ function AccountChat({ userId }: { userId: string }) {
             accessibilityRole="button"
             onPress={() => void send(draft)}
             disabled={!loaded || typing || !draft.trim()}
-            className="p-3 bg-volt rounded-card disabled:opacity-40"
+            style={{
+              padding: 12,
+              backgroundColor: t.volt,
+              borderRadius: t.radius.card,
+              opacity: !loaded || typing || !draft.trim() ? 0.45 : 1,
+              minWidth: 48,
+              minHeight: 48,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
           >
             <MaterialIcons name="arrow-upward" size={24} color={t.ink} />
           </Pressable>
         </View>
       </View>
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
